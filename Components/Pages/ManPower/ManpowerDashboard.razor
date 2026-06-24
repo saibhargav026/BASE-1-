@@ -1,0 +1,72 @@
+﻿@page "/manpower/dashboard"
+@using DIT_DIARY_PORTAL.Interfaces
+@using DIT_DIARY_PORTAL.Models.DTO
+@inject IManpowerService ManpowerService
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    <MudText Typo="Typo.h4" Class="mb-6">DIT Manpower Dashboard</MudText>
+
+    @* KPI Cards *@
+    <MudGrid Class="mb-6">
+        <MudItem xs="12" sm="4">
+            <MudPaper Class="pa-4 rounded-xl" Style="background: #e3f2fd; border-bottom: 5px solid #1976d2;" Elevation="3">
+                <MudText Typo="Typo.subtitle2">Total Personnel</MudText>
+                <MudText Typo="Typo.h4"><b>@_stats.TotalStaff</b></MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <MudPaper Class="pa-4 rounded-xl" Style="background: #e8f5e9; border-bottom: 5px solid #2e7d32;" Elevation="3">
+                <MudText Typo="Typo.subtitle2">IT Officers</MudText>
+                <MudText Typo="Typo.h4" Color="Color.Success"><b>@_stats.ITOfficerCount</b></MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <MudPaper Class="pa-4 rounded-xl" Style="background: #fff3e0; border-bottom: 5px solid #ef6c00;" Elevation="3">
+                <MudText Typo="Typo.subtitle2">Generalists</MudText>
+                <MudText Typo="Typo.h4" Style="color: #ef6c00;"><b>@_stats.GeneralistCount</b></MudText>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    <MudGrid>
+        @* Composition Donut Chart *@
+        <MudItem xs="12" md="4">
+            <MudPaper Class="pa-6 rounded-lg d-flex flex-column align-center" Elevation="3" Style="height: 500px;">
+                <MudText Typo="Typo.h6" Class="mb-4">Officer Composition</MudText>
+                <MudChart ChartType="ChartType.Donut"
+                          InputData="@_stats.SpecialistDistData"
+                          InputLabels="@_stats.SpecialistDistLabels"
+                          Width="250px" Height="300px" LegendPosition="Position.Bottom" />
+            </MudPaper>
+        </MudItem>
+
+        @* Scale 1-8 Breakdown (Horizontal Bars) *@
+        <MudItem xs="12" md="8">
+            <MudPaper Class="pa-6 rounded-lg d-flex flex-column align-center" Elevation="3">
+                <MudText Typo="Typo.h6" Class="mb-4">Scale Wise Strength (IT vs Generalist)</MudText>
+                <MudChart ChartType="ChartType.StackedBar"
+                          ChartSeries="@_series"
+                          XAxisLabels="@_stats.ScaleLabels"
+                          Width="100%"
+                          Height="350px" />
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+</MudContainer>
+
+@code {
+    private ManpowerDashboardStats _stats = new();
+    private List<ChartSeries> _series = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var data = await ManpowerService.GetAllStaffAsync();
+        _stats = ManpowerService.GetDashboardStats(data);
+
+        _series.Clear();
+        // Adding series for IT Officers
+        _series.Add(new ChartSeries { Name = "IT Officers", Data = _stats.ScaleITData });
+        // Adding series for Generalists
+        _series.Add(new ChartSeries { Name = "Generalists", Data = _stats.ScaleGeneralistData });
+    }
+}

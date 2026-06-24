@@ -1,0 +1,133 @@
+﻿@page "/app-inventory"
+@using DIT_DIARY_PORTAL.Models.Entities
+@using DIT_DIARY_PORTAL.Interfaces
+@using DIT_DIARY_PORTAL.Models.DTO
+@rendermode InteractiveServer
+@inject IAppInventoryService AppService
+@inject IJSRuntime JS
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    <MudText Typo="Typo.h4" Class="mb-6">Application Inventory Dashboard</MudText>
+
+    @* --- SECTION 1: PIE CHARTS (TOP) --- *@
+    <MudGrid Class="mb-6">
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-6 d-flex flex-column align-center" Elevation="3" Style="border-radius: 12px;">
+                <MudText Typo="Typo.h6" Color="Color.Primary" Class="mb-4"><b>Total Applications by Criticality</b></MudText>
+                @if (_stats.CriticalityData.Length > 0)
+                {
+                    <MudChart ChartType="ChartType.Pie"
+                              InputData="@_stats.CriticalityData"
+                              InputLabels="@_stats.CriticalityLabels"
+                              Width="300px" Height="300px" />
+                }
+                else
+                {
+                    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+                }
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-6 d-flex flex-column align-center" Elevation="3" Style="border-radius: 12px;">
+                <MudText Typo="Typo.h6" Color="Color.Secondary" Class="mb-4"><b>Total Hosting Distribution</b></MudText>
+                @if (_stats.HostingData.Length > 0)
+                {
+                    <MudChart ChartType="ChartType.Pie"
+                              InputData="@_stats.HostingData"
+                              InputLabels="@_stats.HostingLabels"
+                              Width="300px" Height="300px" />
+                }
+                else
+                {
+                    <MudProgressCircular Color="Color.Secondary" Indeterminate="true" />
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    @* --- SECTION 2: FILTER OPTIONS (MIDDLE) --- *@
+    <MudPaper Class="pa-4 mb-6" Elevation="3" Style="border-radius: 12px;">
+        <MudGrid>
+            <MudItem xs="12" sm="5">
+                <MudSelect T="string" Label="Criticality" Value="_critFilter" ValueChanged="OnCritFilterChanged" Variant="Variant.Outlined" Dense="true">
+                    <MudSelectItem Value="@("All")">All Criticalities</MudSelectItem>
+                    @foreach (var crit in _stats.DistinctCriticalities)
+                    {
+                        <MudSelectItem Value="@crit">@crit</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="5">
+                <MudSelect T="string" Label="Hosting Type" Value="_hostFilter" ValueChanged="OnHostFilterChanged" Variant="Variant.Outlined" Dense="true">
+                    <MudSelectItem Value="@("All")">All Hosting Types</MudSelectItem>
+                    @foreach (var host in _stats.DistinctHostingTypes)
+                    {
+                        <MudSelectItem Value="@host">@host</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="2" Class="d-flex align-center justify-end">
+                <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@Icons.Custom.FileFormats.FileExcel" OnClick="ExportToExcel">Export Excel</MudButton>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @* --- SECTION 3: DATA TABLE (BOTTOM) --- *@
+    <MudItem xs="12">
+        <MudTable Items="@FilteredApps" Hover="true" Striped="true" FixedHeader="true" Height="400px" Elevation="3">
+            <HeaderContent>
+                <MudTh>App Name</MudTh>
+                <MudTh>Criticality</MudTh>
+                <MudTh>Hosting</MudTh>
+                <MudTh>Uptime</MudTh>
+                <MudTh>Avg CPU %</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="App Name">@context.APPLICATION_NAME</MudTd>
+                <MudTd DataLabel="Criticality">
+                    <MudChip T="string" Color="@GetCriticalityColor(context.CRITICALITY)" Size="Size.Small">
+                        @context.CRITICALITY
+                    </MudChip>
+                </MudTd>
+                <MudTd DataLabel="Hosting">@context.HOSTING_TYPE</MudTd>
+                <MudTd DataLabel="Uptime">@context.UPTIME_CATEGORY</MudTd>
+                <MudTd DataLabel="Avg CPU %">@context.AVG_CPU_UTILIZATION_PCT%</MudTd>
+            </RowTemplate>
+    </MudTable>
+</MudItem>
+</MudContainer>
+
+@code {
+    private List<ApplicationInventory> _allApps = new();
+    private AppDashboardStats _stats = new();
+
+    private string _critFilter = "All";
+    private string _hostFilter = "All";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _allApps = await AppService.GetApplicationInventoriesAsync();
+        _stats = AppService.GetDashboardStats(_allApps);
+    }
+
+    private IEnumerable<ApplicationInventory> FilteredApps => 
+        AppService.FilterApps(_allApps, _critFilter, _hostFilter);
+
+    private void OnCritFilterChanged(string val) => _critFilter = val;
+    private void OnHostFilterChanged(string val) => _hostFilter = val;
+
+    private async Task ExportToExcel()
+    {
+        var fileBytes = AppService.GenerateAppExcelExport(FilteredApps);
+        var fileName = $"App_Inventory_{DateTime.Now:yyyyMMdd}.xlsx";
+        await JS.InvokeVoidAsync("downloadFile", fileName, Convert.ToBase64String(fileBytes));
+    }
+
+    private Color GetCriticalityColor(string criticality) => criticality switch
+    {
+        "P1" => Color.Error,
+        "P2" => Color.Warning,
+        _ => Color.Info
+    };
+}

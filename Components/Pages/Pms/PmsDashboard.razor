@@ -1,0 +1,239 @@
+﻿@page "/pms/dashboard"
+@using System.Linq
+@using DIT_DIARY_PORTAL.Interfaces
+@using DIT_DIARY_PORTAL.Models.Entities
+@inject IPmsService PmsService
+@inject NavigationManager Navigation
+
+<div class="container-fluid px-4 bg-light pb-5">
+    @* --- HEADER SECTION --- *@
+    <div class="d-flex justify-content-between align-items-center mb-4 pt-4 pb-3 border-bottom bg-white px-3 rounded-lg shadow-sm">
+        <div class="d-flex align-items-center">
+            <div class="p-2 bg-primary rounded-3 me-3 shadow-sm">
+                <MudIcon Icon="@Icons.Material.Filled.Analytics" Color="Color.Surface" Size="Size.Large" />
+            </div>
+            <div>
+                <MudText Typo="Typo.h5" Style="font-weight:800; color:#2c3e50;">PMS Management Dashboard</MudText>
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-3">
+            <div style="min-width: 180px;">
+                <MudSelect T="string" Label="Financial Year" Value="@_selectedFy" ValueChanged="OnFyChanged" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense" BackgroundColor="Color.White">
+                    <MudSelectItem Value="@("2021-22")">2021-22</MudSelectItem>
+                    <MudSelectItem Value="@("2022-23")">2022-23</MudSelectItem>
+                    <MudSelectItem Value="@("2023-24")">2023-24</MudSelectItem>
+                    <MudSelectItem Value="@("2024-25")">2024-25</MudSelectItem>
+                    <MudSelectItem Value="@("2025-26")">2025-26</MudSelectItem>
+                </MudSelect>
+            </div>
+        </div>
+    </div>
+
+    @* --- KPI SUMMARY CARDS --- *@
+    <div class="row">
+        @if (SummaryCards != null)
+        {
+            @foreach (var card in SummaryCards)
+            {
+                <div class="col-xl-3 col-md-6 mb-4">
+                    <div class="card border-left-@card.BorderClass shadow h-100 py-2 border-0">
+                        <div class="card-body">
+                            <div class="row no-gutters align-items-center">
+                                <div class="col mr-2">
+                                    <div class="@($"text-xs font-weight-bold text-{card.TextClass} text-uppercase mb-1")" style="font-size: 0.72rem; letter-spacing: 0.5px;">
+                                        @card.Title
+                                    </div>
+                                    <div class="h4 mb-0 font-weight-bold text-gray-800">@card.Value</div>
+                                </div>
+                                <div class="col-auto">
+                                    <MudIcon Icon="@card.Icon" Size="Size.Large" Style="color:#eaecf4; opacity: 0.8;" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+
+    @* --- CHARTS --- *@
+    <div class="row mt-2">
+        <div class="col-xl-6 col-lg-6 mb-4">
+            <MudPaper Class="pa-4 border-0 shadow" Style="border-radius:12px; height: 480px;">
+                <div class="mb-4" style="background-color: #92d050; border-radius:8px; padding:12px; display:flex; align-items:center;">
+                    <MudIcon Icon="@Icons.Material.Filled.DonutLarge" Size="Size.Small" Class="mr-2" Style="color:black;" />
+                    <MudText Typo="Typo.subtitle1" Style="font-weight:bold; color:black;">Ticket Distribution (@_selectedFy)</MudText>
+                </div>
+                <div class="d-flex justify-center align-center">
+                    @if (_chartData != null && _chartData.Length > 0)
+                    {
+                        <div class="d-flex flex-column align-center">
+                            <MudChart ChartType="ChartType.Donut" InputData="@_chartData" InputLabels="@_chartLabels"
+                                      Width="300px" Height="300px" ChartOptions="@_chartOptions" />
+                        </div>
+                    }
+                    else
+                    {
+                        <MudProgressCircular Color="Color.Primary" Indeterminate="true" Class="mt-10" />
+                    }
+                </div>
+            </MudPaper>
+        </div>
+
+        <div class="col-xl-6 col-lg-6 mb-4">
+            <MudPaper Class="pa-4 border-0 shadow" Style="border-radius:12px; height: 480px;">
+                <div class="mb-4" style="background-color: #4e73df; border-radius:8px; padding:12px; display:flex; align-items:center;">
+                    <MudIcon Icon="@Icons.Material.Filled.BarChart" Size="Size.Small" Class="mr-2" Style="color:white;" />
+                    <MudText Typo="Typo.subtitle1" Style="font-weight:bold; color:white;">Workload Analysis - Tickets per Owner</MudText>
+                </div>
+                <div class="d-flex justify-center align-center">
+                    @if (_barSeries != null && _barSeries.Any())
+                    {
+                        <MudChart ChartType="ChartType.Bar" ChartSeries="@_barSeries" XAxisLabels="@_barLabels"
+                                  Width="100%" Height="320px" ChartOptions="@_chartOptions" />
+                    }
+                    else
+                    {
+                        <MudProgressCircular Color="Color.Primary" Indeterminate="true" Class="mt-10" />
+                    }
+                </div>
+            </MudPaper>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<PmsTicket> _allTickets = new();
+    private List<PmsTicket> _filteredTickets = new();
+    private List<SummaryCardModel> SummaryCards = new();
+    private string _selectedFy = "2025-26";
+
+    private double[] _chartData = Array.Empty<double>();
+    private string[] _chartLabels = Array.Empty<string>();
+    private List<ChartSeries> _barSeries = new();
+    private string[] _barLabels = Array.Empty<string>();
+    private ChartOptions _chartOptions = new ChartOptions
+    {
+        ChartPalette = new[] { "#36b9cc", "#e67e22", "#f6c23e", "#858796", "#5a5c69", "#20c997", "#e74a3b" }
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _allTickets = await PmsService.GetAllTicketsAsync();
+        RefreshDashboard();
+    }
+
+    private void OnFyChanged(string newFy)
+    {
+        _selectedFy = newFy;
+        RefreshDashboard();
+    }
+
+    private void RefreshDashboard()
+    {
+        _filteredTickets = _allTickets.ToList();
+        LoadDynamicDashboardData();
+        PrepareChartData();
+    }
+
+    private void LoadDynamicDashboardData()
+    {
+        SummaryCards = new List<SummaryCardModel>
+        {
+            new ("Total Received", _filteredTickets.Count, "primary", "text-primary", Icons.Material.Filled.Inbox),
+            new ("In Production", _filteredTickets.Count(x => x.IS_RELEASED_TO_PROD == "Y"), "success", "text-success", Icons.Material.Filled.RocketLaunch),
+            new ("Work in Progress", GetStatusCount("Work in Progress"), "info", "text-info", Icons.Material.Filled.Loop),
+            new ("Temporary", GetStatusCount("Temporary"), "secondary", "text-secondary", Icons.Material.Filled.HourglassTop),
+            new ("Under Clarification", GetStatusCount("Under Clarification"), "warning", "text-warning", Icons.Material.Filled.PriorityHigh),
+            new ("TCOE", GetStatusCount("Under Testing ( at DIT)"), "secondary", "text-muted", Icons.Material.Filled.Science),
+            new ("Business Team", GetStatusCount("Under UAT ( at Vertical)"), "dark", "text-dark", Icons.Material.Filled.Rule),
+            new ("With CISO", GetStatusCount("Submitted for Code review to CISO"), "danger", "text-danger", Icons.Material.Filled.Shield)
+        };
+    }
+
+    private void PrepareChartData()
+    {
+        var activeStatuses = SummaryCards.Where(c => c.Title != "Total Received" && c.Title != "In Production").ToList();
+        _chartLabels = activeStatuses.Select(c => c.Title).ToArray();
+        _chartData = activeStatuses.Select(c => (double)c.Value).ToArray();
+
+        var ownerGroups = _filteredTickets
+            .GroupBy(t => t.PROJECT_OWNER ?? "Unknown")
+            .Select(g => new { Owner = g.Key, Count = (double)g.Count() })
+            .OrderByDescending(x => x.Count)
+            .Take(6)
+            .ToList();
+
+        _barLabels = ownerGroups.Select(x => x.Owner).ToArray();
+        _barSeries = new List<ChartSeries>
+        {
+            new ChartSeries { Name = "Active Tickets", Data = ownerGroups.Select(x => x.Count).ToArray() }
+        };
+    }
+
+    private int GetStatusCount(string statusName) => _filteredTickets.Count(x => x.STATUS == statusName);
+
+    public record SummaryCardModel(string Title, int Value, string BorderClass, string TextClass, string Icon);
+}
+
+<style>
+    .border-left-primary {
+        border-left: 0.35rem solid #4e73df !important;
+    }
+
+    .border-left-success {
+        border-left: 0.35rem solid #1cc88a !important;
+    }
+
+    .border-left-info {
+        border-left: 0.35rem solid #36b9cc !important;
+    }
+
+    .border-left-warning {
+        border-left: 0.35rem solid #f6c23e !important;
+    }
+
+    .border-left-danger {
+        border-left: 0.35rem solid #e74a3b !important;
+    }
+
+    .border-left-secondary {
+        border-left: 0.35rem solid #858796 !important;
+    }
+
+    .border-left-dark {
+        border-left: 0.35rem solid #5a5c69 !important;
+    }
+
+    .text-primary {
+        color: #4e73df !important;
+    }
+
+    .text-success {
+        color: #1cc88a !important;
+    }
+
+    .text-info {
+        color: #36b9cc !important;
+    }
+
+    .text-warning {
+        color: #f6c23e !important;
+    }
+
+    .text-danger {
+        color: #e74a3b !important;
+    }
+
+    .text-secondary {
+        color: #858796 !important;
+    }
+
+    .text-dark {
+        color: #5a5c69 !important;
+    }
+
+    .gap-3 {
+        gap: 1rem !important;
+    }
+</style>

@@ -1,0 +1,24 @@
+/* roboto-regular (400) */
+@font-face {
+  font-family: 'Roboto';
+  font-style: normal;
+  font-weight: 400;
+  /* Path points to the 'fonts' subfolder and matches the v50 filename */
+  src: url('fonts/roboto-v50-latin-regular.woff2') format('woff2');
+}
+
+/* roboto-500 */
+@font-face {
+  font-family: 'Roboto';
+  font-style: normal;
+  font-weight: 500;
+  src: url('fonts/roboto-v50-latin-500.woff2') format('woff2');
+}
+
+/* roboto-700 */
+@font-face {
+  font-family: 'Roboto';
+  font-style: normal;
+  font-weight: 700;
+  src: url('fonts/roboto-v50-latin-700.woff2') format('woff2');
+}

@@ -1,0 +1,190 @@
+﻿@page "/vendor/details"
+@using DIT_DIARY_PORTAL.Interfaces
+@using DIT_DIARY_PORTAL.Models.Entities
+@using DIT_DIARY_PORTAL.Models.DTO
+@inject IVendorService VendorService
+@inject IJSRuntime JS
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    <MudText Typo="Typo.h4" Class="mb-6">Vendor Contract Details</MudText>
+
+    @* --- Small Summary Cards with Totals --- *@
+    <MudGrid Class="mb-6">
+        <MudItem xs="12" sm="4">
+            <MudPaper Class="pa-3 rounded-lg" Style="background: #e3f2fd; border-left: 6px solid #1976d2;" Elevation="2">
+                <MudText Typo="Typo.caption" Style="font-weight:600; text-transform:uppercase;">FMS Details</MudText>
+                <MudText Typo="Typo.h6">₹ @_stats.TotalFmsCost.ToString("N2") Cr</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <MudPaper Class="pa-3 rounded-lg" Style="background: #e8f5e9; border-left: 6px solid #2e7d32;" Elevation="2">
+                <MudText Typo="Typo.caption" Style="font-weight:600; text-transform:uppercase;">AMC Details</MudText>
+                <MudText Typo="Typo.h6" Color="Color.Success">₹ @_stats.TotalAmcCost.ToString("N2") Cr</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <MudPaper Class="pa-3 rounded-lg" Style="background: #fff3e0; border-left: 6px solid #ef6c00;" Elevation="2">
+                <MudText Typo="Typo.caption" Style="font-weight:600; text-transform:uppercase;">ATS Details</MudText>
+                <MudText Typo="Typo.h6" Style="color: #ef6c00;">₹ @_stats.TotalAtcCost.ToString("N2") Cr</MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="2">
+            <MudSelect T="string" Label="Department" @bind-Value="_deptFilter" Variant="Variant.Outlined" Dense="true">
+                <MudSelectItem Value="@("All")">All Departments</MudSelectItem>
+                @foreach (var d in _distinctDepts)
+                {
+                    <MudSelectItem Value="@d">@d</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+
+        <MudItem xs="12" md="2">
+            <MudSelect T="string" Label="Section" @bind-Value="_sectionFilter" Variant="Variant.Outlined" Dense="true">
+                <MudSelectItem Value="@("All")">All Sections</MudSelectItem>
+                @foreach (var s in _distinctSections)
+                {
+                    <MudSelectItem Value="@s">@s</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+    </MudGrid>
+
+    @* --- Filter Toolbar --- *@
+    <MudPaper Class="pa-4 mb-4" Elevation="3">
+        <MudGrid AlignItems="AlignItems.Center">
+            <MudItem xs="12" md="3">
+                <MudSelect T="string" Label="Category" @bind-Value="_currentView" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense">
+                    <MudSelectItem Value="@("FMS")">FMS</MudSelectItem>
+                    <MudSelectItem Value="@("AMC")">AMC</MudSelectItem>
+                    <MudSelectItem Value="@("ATS")">ATS</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" md="4">
+                <MudTextField @bind-Value="_search" Label="Search Vendor" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense"
+                              Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true" />
+            </MudItem>
+            <MudItem xs="12" md="5" Class="d-flex justify-end gap-2">
+                <MudTooltip Text="Download Vendor Report">
+                    <MudIconButton Icon="@Icons.Material.Filled.FileDownload" Color="Color.Success" Variant="Variant.Filled" Size="Size.Small" OnClick="ExportExcel" />
+                </MudTooltip>
+                <MudTooltip Text="Reset Filters">
+                    <MudIconButton Icon="@Icons.Material.Filled.FilterAltOff" Color="Color.Error" Variant="Variant.Filled" Size="Size.Small" OnClick="Reset" />
+                </MudTooltip>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @* --- Data Table --- *@
+    <MudTable Items="@FilteredItems" Hover="true" Striped="true" FixedHeader="true" Height="500px" Elevation="2">
+        <HeaderContent>
+            @if (_currentView == "FMS")
+            {
+                <MudTh>Team Name</MudTh>
+                <MudTh>Vendor</MudTh>
+                <MudTh>Start Date</MudTh>
+                <MudTh>Cost (Cr)</MudTh>
+            }
+            else
+            {
+                <MudTh>Item Detail</MudTh>
+                <MudTh>Vendor</MudTh>
+                <MudTh>Type</MudTh>
+                <MudTh>Cost (Cr)</MudTh>
+            }
+        </HeaderContent>
+        <RowTemplate>
+            @if (_currentView == "FMS" && context is FmsDetail f)
+            {
+                <MudTd>@f.TEAM_NAME</MudTd>
+                <MudTd>@f.VENDOR_NAME</MudTd>
+                <MudTd>@f.START_DATE?.ToShortDateString()</MudTd>
+                <MudTd>@f.COST</MudTd>
+            }
+            else if (context is AmcAts a)
+            {
+                <MudTd>@a.ITEM_DETAIL</MudTd>
+                <MudTd>@a.AMC_ATS_VENDOR</MudTd>
+                <MudTd>@a.AMC_ATC</MudTd>
+                <MudTd>@a.AMC_ATS_COST</MudTd>
+            }
+        </RowTemplate>
+        <PagerContent><MudTablePager /></PagerContent>
+    </MudTable>
+</MudContainer>
+
+@code {
+    private List<FmsDetail> _fmsList = new();
+    private List<AmcAts> _amcList = new(); // This list was staying empty
+    private VendorDashboardStats _stats = new();
+    private string _currentView = "FMS";
+    private string _search = "";
+    private string _deptFilter = "All", _sectionFilter = "All";
+    private List<string> _distinctDepts = new();
+    private List<string> _distinctSections = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        // 1. Fetch data from services
+        _fmsList = await VendorService.GetFmsDetailsAsync();
+        _amcList = await VendorService.GetAmcAtsAsync(); // Corrected naming
+
+        // 2. Refresh stats for the summary cards
+        _stats = VendorService.GetDashboardStats(_fmsList, _amcList, _currentView);
+
+        // 3. Populate dropdowns from the newly fetched _amcList
+        _distinctDepts = _amcList
+            .Select(p => p.DEPARTMENT)
+            .Where(v => !string.IsNullOrEmpty(v))
+            .Distinct()
+            .OrderBy(v => v)
+            .ToList()!;
+
+        _distinctSections = _amcList
+            .Select(p => p.SECTION)
+            .Where(v => !string.IsNullOrEmpty(v))
+            .Distinct()
+            .OrderBy(v => v)
+            .ToList()!;
+    }
+
+    private IEnumerable<object> FilteredItems
+    {
+        get
+        {
+            if (_currentView == "FMS")
+            {
+                return _fmsList
+                    .Where(x => string.IsNullOrWhiteSpace(_search) ||
+                        (x.VENDOR_NAME != null && x.VENDOR_NAME.Contains(_search, StringComparison.OrdinalIgnoreCase)))
+                    .Cast<object>();
+            }
+
+            // Use the service's filter logic for Department and Section
+            var filteredAmcAts = VendorService.FilterAmcAts(_amcList, _search, _deptFilter, _sectionFilter);
+
+            if (_currentView == "AMC")
+            {
+                return filteredAmcAts.Where(x => x.AMC_ATC == "AMC").Cast<object>();
+            }
+            else // ATS View
+            {
+                return filteredAmcAts.Where(x => x.AMC_ATC != "AMC").Cast<object>();
+            }
+        }
+    }
+
+    private void Reset()
+    {
+        _search = ""; _deptFilter = "All"; _sectionFilter = "All";
+    }
+
+    private async Task ExportExcel()
+    {
+        // Ensure you pass the populated lists to the generator
+        var bytes = VendorService.GenerateVendorExcelExport(_fmsList, _amcList, _currentView);
+        if (bytes != null && bytes.Length > 0)
+        {
+            await JS.InvokeVoidAsync("downloadFile", $"{_currentView}_Report.xlsx", Convert.ToBase64String(bytes));
+        }
+    }
+}

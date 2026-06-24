@@ -1,0 +1,215 @@
+﻿@page "/sms/details"
+@using DIT_DIARY_PORTAL.Interfaces
+@using DIT_DIARY_PORTAL.Models.Entities
+@inject ISmsService SmsService
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    <div class="d-flex justify-space-between align-center mb-6">
+        <MudText Typo="Typo.h4">SMS Expenditure Details</MudText>
+        <div style="width: 200px;">
+            <MudSelect T="string" Label="Financial Year" @bind-Value="_yearFilter" Variant="Variant.Outlined" Dense="true">
+                @foreach (var year in _years)
+                {
+                    <MudSelectItem Value="@year">@year</MudSelectItem>
+                }
+            </MudSelect>
+        </div>
+    </div>
+
+    @* --- Filter Section --- *@
+    <MudPaper Class="pa-4 mb-4" Elevation="3">
+        <MudGrid AlignItems="AlignItems.Center">
+            @* View Type Filter *@
+            <MudItem xs="12" md="4">
+                <MudSelect T="string" Label="View Type" @bind-Value="_viewType" Variant="Variant.Outlined" Dense="true">
+                    <MudSelectItem Value="@("Monthly")">Monthly</MudSelectItem>
+                    <MudSelectItem Value="@("Quarterly")">Quarterly</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+
+            @* Sub-Filter (Month or Quarter) *@
+            <MudItem xs="12" md="4">
+                @if (_viewType == "Monthly")
+                {
+                    <MudSelect T="string" Label="Month" @bind-Value="_monthFilter" Variant="Variant.Outlined" Dense="true">
+                        <MudSelectItem Value="@("All")">All Months</MudSelectItem>
+                        @foreach (var month in _months)
+                        {
+                            <MudSelectItem Value="@month">@month</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+                else
+                {
+                    <MudSelect T="string" Label="Select Quarter" @bind-Value="_quarterFilter" Variant="Variant.Outlined" Dense="true">
+                        <MudSelectItem Value="@("All")">All Quarters</MudSelectItem>
+                        <MudSelectItem Value="@("Q1")">Q1 (Apr-Jun)</MudSelectItem>
+                        <MudSelectItem Value="@("Q2")">Q2 (Jul-Sep)</MudSelectItem>
+                        <MudSelectItem Value="@("Q3")">Q3 (Oct-Dec)</MudSelectItem>
+                        <MudSelectItem Value="@("Q4")" )>Q4 (Jan-Mar)</MudSelectItem>
+                    </MudSelect>
+                }
+            </MudItem>
+
+            <MudItem xs="12" md="4" Class="d-flex justify-end gap-2">
+                <MudTooltip Text="Download Sample Template">
+                    <MudIconButton Icon="@Icons.Material.Filled.Description" Color="Color.Warning" Variant="Variant.Filled" OnClick="DownloadSampleExcel" />
+                </MudTooltip>
+
+                <MudTooltip Text="Upload Excel Data">
+                    <MudFileUpload T="IBrowserFile" FilesChanged="UploadExcel" Accept=".xlsx">
+                        <ActivatorContent>
+                            <MudIconButton Icon="@Icons.Material.Filled.FileUpload" Color="Color.Info" Variant="Variant.Filled" />
+                        </ActivatorContent>
+                    </MudFileUpload>
+                </MudTooltip>
+
+                <MudTooltip Text="Download SMS Expenditure Report">
+                    <MudIconButton Icon="@Icons.Material.Filled.FileDownload" Color="Color.Success" Variant="Variant.Filled" Size="Size.Medium" OnClick="ExportExcel" />
+                </MudTooltip>
+                <MudTooltip Text="Reset Filters">
+                    <MudIconButton Icon="@Icons.Material.Filled.FilterAltOff" Color="Color.Error" Variant="Variant.Filled" Size="Size.Medium" OnClick="Reset" />
+                </MudTooltip>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @* --- Data Table --- *@
+    <MudTable Items="@FilteredData" Hover="true" Striped="true" FixedHeader="true" Height="500px">
+        <HeaderContent>
+            <MudTh>S.No</MudTh>
+            <MudTh>FY</MudTh>
+            <MudTh>@(_viewType == "Monthly" ? "Month" : "Quarter")</MudTh>
+            <MudTh>SMS Sent</MudTh>
+            <MudTh>Expenditure</MudTh>
+            <MudTh>Income</MudTh>
+            <MudTh>Profit/Loss</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@(FilteredData.ToList().IndexOf(context) + 1)</MudTd>
+            <MudTd>@_yearFilter</MudTd>
+            <MudTd>@context.MONTH_NAME</MudTd>
+            <MudTd>@context.SMS_SENT?.ToString("N0")</MudTd>
+            <MudTd>₹ @context.EXPENDITURE_INCURRED?.ToString("N2")</MudTd>
+            <MudTd>₹ @context.INCOME_EARNED?.ToString("N2")</MudTd>
+            <MudTd>
+                <MudText Color="@((context.PROFIT_LOSS ?? 0) >= 0 ? Color.Success : Color.Error)" Typo="Typo.body2">
+                    <b>₹ @context.PROFIT_LOSS?.ToString("N2")</b>
+                </MudText>
+            </MudTd>
+        </RowTemplate>
+        <PagerContent>
+            <MudTablePager />
+        </PagerContent>
+    </MudTable>
+</MudContainer>
+
+@code {
+    private List<SmsExpenditure> _allData = new();
+    private List<string> _years = new();
+    private List<string> _months = new();
+    private string _yearFilter = "2025-26";
+    private string _monthFilter = "All";
+    private string _quarterFilter = "All";
+    private string _viewType = "Monthly";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _allData = await SmsService.GetSmsExpendituresAsync();
+
+        _years = new List<string>();
+        int startYear = 2025;
+        for (int i = 0; i < 5; i++)
+        {
+            int year = startYear - i;
+            _years.Add($"{year}-{(year + 1).ToString().Substring(2)}");
+        }
+
+        _months = new List<string> {
+            "April", "May", "June", "July", "August", "September",
+            "October", "November", "December", "January", "February", "March"
+        };
+    }
+
+    private IEnumerable<SmsExpenditure> FilteredData
+    {
+        get
+        {
+            var baseData = SmsService.FilterSmsData(_allData, _yearFilter.Split('-')[0], "All");
+
+            if (_viewType == "Monthly")
+            {
+                return _monthFilter == "All"
+                    ? baseData
+                    : baseData.Where(x => x.MONTH_NAME == _monthFilter);
+            }
+
+            // Quarterly Aggregation Logic
+            var grouped = baseData.GroupBy(x => GetQuarterLabel(x.MONTH_NAME))
+                .Select(g => new SmsExpenditure
+                {
+                    YEAR_VAL = int.Parse(_yearFilter.Split('-')[0]),
+                    MONTH_NAME = g.Key,
+                    SMS_SENT = g.Sum(x => x.SMS_SENT ?? 0),
+                    EXPENDITURE_INCURRED = g.Sum(x => x.EXPENDITURE_INCURRED ?? 0),
+                    INCOME_EARNED = g.Sum(x => x.INCOME_EARNED ?? 0),
+                    PROFIT_LOSS = g.Sum(x => x.PROFIT_LOSS ?? 0)
+                });
+
+            return _quarterFilter == "All"
+                ? grouped
+                : grouped.Where(x => x.MONTH_NAME.StartsWith(_quarterFilter));
+        }
+    }
+
+    private string GetQuarterLabel(string? month) => month?.ToLower() switch
+    {
+        "april" or "may" or "june" => "Q1 (Apr-Jun)",
+        "july" or "august" or "september" => "Q2 (Jul-Sep)",
+        "october" or "november" or "december" => "Q3 (Oct-Dec)",
+        "january" or "february" or "march" => "Q4 (Jan-Mar)",
+        _ => "Unknown"
+    };
+
+    private void Reset()
+    {
+        _monthFilter = "All";
+        _quarterFilter = "All";
+        _yearFilter = "2025-26";
+        _viewType = "Monthly";
+        StateHasChanged();
+    }
+
+    private async Task ExportExcel()
+    {
+        var bytes = SmsService.GenerateSmsExcelExport(FilteredData);
+        if (bytes != null && bytes.Length > 0)
+        {
+            await JS.InvokeVoidAsync("downloadFile", $"SMS_Details_{_yearFilter}_{_viewType}.xlsx", Convert.ToBase64String(bytes));
+        }
+    }
+    private async Task DownloadSampleExcel()
+    {
+        var fileBytes = SmsService.GenerateSmsSampleExcel();
+        await JS.InvokeVoidAsync("downloadFile", "SMS_Expenditure_Template.xlsx", Convert.ToBase64String(fileBytes));
+    }
+
+    private async Task UploadExcel(IBrowserFile file)
+    {
+        if (file == null) return;
+        try
+        {
+            using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+            var result = await SmsService.UploadSmsExcelAsync(stream);
+            if (result.SuccessCount > 0)
+            {
+                _allData = await SmsService.GetSmsExpendituresAsync(); // Refresh data
+                Snackbar.Add($"Imported {result.SuccessCount} records", Severity.Success);
+            }
+            else Snackbar.Add($"Import failed: {result.ErrorMessage}", Severity.Error);
+        }
+        catch (Exception ex) { Snackbar.Add($"Error: {ex.Message}", Severity.Error); }
+    }
+}

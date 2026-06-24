@@ -1,0 +1,188 @@
+﻿@page "/hyperautomation/details"
+@using DIT_DIARY_PORTAL.Interfaces
+@using DIT_DIARY_PORTAL.Models.Entities
+@using System.Net
+@inject IHyperAutoService HyperAutoService
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    <MudText Typo="Typo.h4" Class="mb-6">Automation Process Repository</MudText>
+
+    @* --- Filter & Action Section --- *@
+    <MudPaper Class="pa-4 mb-4" Elevation="3">
+        <MudGrid AlignItems="AlignItems.Center">
+            @* Search Bar *@
+            <MudItem xs="12" md="3">
+                <MudTextField @bind-Value="_searchString" Placeholder="Search Process or Purpose"
+                              Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                              IconSize="Size.Medium" Class="mt-0" Immediate="true" Variant="Variant.Outlined" Dense="true" />
+            </MudItem>
+
+            @* Dynamic Department Filter *@
+            <MudItem xs="12" md="3">
+                <MudSelect T="string" Label="Filter by Department" @bind-Value="_selectedDept"
+                           Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense">
+                    <MudSelectItem Value="@("All")">All Departments</MudSelectItem>
+                    @foreach (var dept in _distinctDepts)
+                    {
+                        <MudSelectItem Value="@dept">@dept</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+
+            @* Action Buttons (Sample, Upload, Export, Reset) *@
+            <MudItem xs="12" md="6" Class="d-flex justify-end align-center gap-2">
+                
+               @* --- DOWNLOAD SAMPLE --- *@
+            <MudTooltip Text="Download Sample Template">
+                <MudIconButton Icon="@Icons.Material.Filled.Description" 
+                               Color="Color.Warning" 
+                               Variant="Variant.Filled" 
+                               OnClick="DownloadSample" />
+            </MudTooltip>
+
+                <MudTooltip Text="Upload Excel Data">
+                    <MudFileUpload T="IBrowserFile" FilesChanged="UploadExcel" Accept=".xlsx">
+                        <ActivatorContent>
+                            <MudIconButton Icon="@Icons.Material.Filled.FileUpload" Color="Color.Info" Variant="Variant.Filled" />
+                        </ActivatorContent>
+                    </MudFileUpload>
+                </MudTooltip>
+
+                @* Export Report *@
+                <MudTooltip Text="Download Excel Report">
+                    <MudIconButton Icon="@Icons.Material.Filled.FileDownload"
+                                   Color="Color.Success"
+                                   OnClick="ExportToExcel"
+                                   Variant="Variant.Filled" />
+                </MudTooltip>
+
+                @* Reset Filters *@
+                <MudTooltip Text="Reset Filters">
+                    <MudIconButton Icon="@Icons.Material.Filled.FilterAltOff"
+                                   Color="Color.Error"
+                                   OnClick="ResetFilters"
+                                   Variant="Variant.Filled" />
+                </MudTooltip>
+
+                <MudText Typo="Typo.body1" Class="mud-text-secondary ml-2">
+                    <b>Total Records: @FilteredItems.Count()</b>
+                </MudText>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @* --- Data Table --- *@
+    <MudTable Items="@FilteredItems" Hover="true" Striped="true" FixedHeader="true"
+              Height="600px" RowsPerPage="20" Dense="true" Bordered="true" Loading="@_loading">
+        <HeaderContent>
+            <MudTh>Process Name</MudTh>
+            <MudTh>Department</MudTh>
+            <MudTh>Purpose / Manual Effort Replaced</MudTh>
+            <MudTh Style="width: 150px;">Manhours Saved</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Process"><b>@context.PROCESS_NAME</b></MudTd>
+            <MudTd DataLabel="Dept">@context.DEPARTMENT</MudTd>
+            <MudTd DataLabel="Purpose">@context.PURPOSE</MudTd>
+            <MudTd DataLabel="Hours">@(context.MANHOURS_SAVED?.ToString("N0") ?? "0")</MudTd>
+        </RowTemplate>
+        <PagerContent>
+            <MudTablePager PageSizeOptions="new int[] { 20, 50, 100 }" />
+        </PagerContent>
+    </MudTable>
+</MudContainer>
+
+@code {
+    private List<ProcessDetail> _allProcesses = new();
+    private List<string> _distinctDepts = new();
+    private string _searchString = "";
+    private string _selectedDept = "All";
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync() => await LoadData();
+
+    private async Task LoadData()
+    {
+        _loading = true;
+        try
+        {
+            _allProcesses = await HyperAutoService.GetAllProcessesAsync();
+            _distinctDepts = _allProcesses
+                .Select(x => x.DEPARTMENT)
+                .Where(x => !string.IsNullOrEmpty(x))
+                .Distinct()
+                .OrderBy(x => x)
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add("Error loading data: " + ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private IEnumerable<ProcessDetail> FilteredItems => _allProcesses
+        .Where(x =>
+            (_selectedDept == "All" || x.DEPARTMENT == _selectedDept) &&
+            (string.IsNullOrWhiteSpace(_searchString) ||
+             (x.PROCESS_NAME?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false) ||
+             (x.PURPOSE?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false))
+        );
+
+    private void ResetFilters()
+    {
+        _searchString = "";
+        _selectedDept = "All";
+        Snackbar.Add("Filters reset", Severity.Info);
+    }
+
+    private async Task DownloadSample()
+    {
+        var bytes = HyperAutoService.GenerateSampleExcel();
+        await JS.InvokeVoidAsync("downloadFile", "HyperAutomation_Sample.xlsx", Convert.ToBase64String(bytes));
+        Snackbar.Add("Sample template downloaded.", Severity.Info);
+    }
+
+    private async Task UploadExcel(IBrowserFile file)
+    {
+        if (file == null) return;
+
+        using var stream = file.OpenReadStream(10 * 1024 * 1024);
+        var result = await HyperAutoService.UploadExcelAsync(stream);
+
+        if (result.SuccessCount > 0)
+        {
+            Snackbar.Add($"Successfully imported {result.SuccessCount} records.", Severity.Success);
+            await LoadData(); // Re-fetch list from DB
+        }
+        else
+        {
+            Snackbar.Add($"Error: {result.ErrorMessage}", Severity.Error);
+        }
+    }
+
+    private async Task ExportToExcel()
+    {
+        try
+        {
+            var html = new System.Text.StringBuilder();
+            html.AppendLine("<html xmlns:x='urn:schemas-microsoft-com:office:excel'><body><table>");
+            html.AppendLine("<thead><tr style='background-color:#f2f2f2;'><th>S.No</th><th>Process Name</th><th>Department</th><th>Purpose</th><th>Manhours Saved</th></tr></thead><tbody>");
+
+            foreach (var item in FilteredItems)
+            {
+                html.AppendLine($"<tr><td>{item.S_NO}</td><td>{WebUtility.HtmlEncode(item.PROCESS_NAME)}</td><td>{item.DEPARTMENT}</td><td>{WebUtility.HtmlEncode(item.PURPOSE)}</td><td>{item.MANHOURS_SAVED}</td></tr>");
+            }
+            html.AppendLine("</tbody></table></body></html>");
+
+            var bytes = System.Text.Encoding.UTF8.GetBytes(html.ToString());
+            await JS.InvokeVoidAsync("downloadFile", $"HyperAutomation_Report_{DateTime.Now:yyyyMMdd}.xls", Convert.ToBase64String(bytes));
+        }
+        catch (Exception ex) { Snackbar.Add("Export failed: " + ex.Message, Severity.Error); }
+    }
+}

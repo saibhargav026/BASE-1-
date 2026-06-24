@@ -1,0 +1,381 @@
+﻿@page "/project/details"
+@using DIT_DIARY_PORTAL.Interfaces
+@using DIT_DIARY_PORTAL.Models.Entities
+@using DIT_DIARY_PORTAL.Models.DTO
+@inject IProjectMasterService ProjectService
+@inject IDialogService DialogService
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    @* --- HEADER SECTION --- *@
+    <div class="d-flex justify-space-between align-center mb-6">
+        <MudText Typo="Typo.h4">Project Details</MudText>
+        <div style="width: 200px;">
+            <MudSelect T="string" Label="Financial Year" @bind-Value="_yearFilter" Variant="Variant.Outlined" Dense="true">
+                <MudSelectItem Value="@("All")">All Years</MudSelectItem>
+                @foreach (var year in _availableYears)
+                {
+                    <MudSelectItem Value="@year">@year</MudSelectItem>
+                }
+            </MudSelect>
+        </div>
+    </div>
+
+    @* --- FILTER & ACTION SECTION --- *@
+    <MudPaper Class="pa-4 mb-4" Elevation="5">
+        <MudGrid Spacing="1" AlignItems="AlignItems.Center">
+            @* Department Filter *@
+            <MudItem xs="12" md="2">
+                <MudSelect T="string" Label="Department" Value="_deptFilter" ValueChanged="OnDepartmentChanged" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense">
+                    <MudSelectItem Value="@("All")">All Depts</MudSelectItem>
+                    @foreach (var d in _distinctDepts)
+                    {
+                        <MudSelectItem Value="@d">@d</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+
+            @* Section Filter *@
+            @* <MudItem xs="12" md="2">
+                <MudSelect T="string" Label="Section" @bind-Value="_sectionFilter"
+                           Disabled="@(_deptFilter == "All")"
+                           Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense">
+                    <MudSelectItem Value="@("All")">All Sections</MudSelectItem>
+                    @foreach (var sec in GetFilteredSections())
+                    {
+                        <MudSelectItem Value="@sec">@sec</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem> *@
+
+            @* Status Filter *@
+            <MudItem xs="12" md="1">
+                <MudSelect T="string" Label="Status" @bind-Value="_status" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense">
+                    <MudSelectItem Value="@("All")">All</MudSelectItem>
+                    @foreach (var s in _distinctStatuses)
+                    {
+                        <MudSelectItem Value="@s">@s</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+
+            @* Timeline Status Filter *@
+            @* <MudItem xs="12" md="2">
+                <MudSelect T="string" Label="Timeline" @bind-Value="_timelineFilter" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense">
+                    <MudSelectItem Value="@("All")">All</MudSelectItem>
+                    <MudSelectItem Value="@("On Track")">On Track</MudSelectItem>
+                    <MudSelectItem Value="@("Delayed")">Delayed</MudSelectItem>
+                    <MudSelectItem Value="@("Dropped")">Dropped</MudSelectItem>
+                </MudSelect>
+            </MudItem> *@
+
+            @* Search Field *@
+            <MudItem xs="12" md="3">
+                <MudTextField @bind-Value="_search" Label="Search Project Name" Variant="Variant.Outlined"
+                              Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                              Immediate="true" Dense="true" Margin="Margin.Dense" />
+            </MudItem>
+
+            @* SPACER TO PUSH BUTTON TO RIGHT *@
+            <MudItem md="3" sm="0" xs="0"></MudItem>
+
+            @* ACTION BUTTON AT THE FAR RIGHT *@
+            <MudItem xs="12" md="3" Class="d-flex justify-end">
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Add"
+                           OnClick="OpenAddProjectDialog"
+                           Size="Size.Medium"
+                           Style="text-transform:none; min-width:140px;">
+                    Add Project
+                </MudButton>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @* --- TABLE --- *@
+   <MudTable Items="@FilteredProjects" Hover="true" Striped="true" FixedHeader="true" Height="550px" Elevation="4" Class="rounded-lg">
+    <HeaderContent>
+        <MudTh>Code</MudTh>
+        <MudTh>Project Name</MudTh>
+        <MudTh>Type</MudTh>
+        <MudTh>Category</MudTh>
+        <MudTh>Business Dept</MudTh>
+        <MudTh>IT Dept</MudTh>
+        <MudTh>Provider (SP)</MudTh>
+        <MudTh>Est. Cost</MudTh>
+        <MudTh>Timeline</MudTh>
+        <MudTh Style="text-align: center;">Actions</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Code">@context.ProjectCode</MudTd>
+        <MudTd DataLabel="Name"><b>@context.ProjectName</b></MudTd>
+        <MudTd DataLabel="Type">@context.ProjectType</MudTd>
+        <MudTd DataLabel="Category">@context.ProjectCategory</MudTd>
+        <MudTd DataLabel="Business">@context.BUSINESS_OWNER_DEPT_NAME</MudTd>
+        <MudTd DataLabel="IT">@context.IT_OWNER_DEPT_NAME</MudTd>
+        <MudTd DataLabel="Provider">@context.SpName</MudTd>
+        <MudTd DataLabel="Cost">@(context.EstimatedCostProject?.ToString("C0") ?? "N/A")</MudTd>
+        <MudTd DataLabel="Timeline">
+            @{
+                var timelineStatus = ProjectService.GetProjectTimelineStatus(context.OverallStatus, context.ProjectEndDate);
+                Color color = timelineStatus == "On Track" ? Color.Success : timelineStatus == "Dropped" ? Color.Default : Color.Error;
+                <MudChip T="string" Color="@color" Size="Size.Small" Variant="Variant.Text">@timelineStatus</MudChip>
+            }
+        </MudTd>
+        <MudTd Style="text-align: center;">
+            <MudStack Row="true" Spacing="0" Justify="Justify.Center">
+                <MudIconButton Icon="@Icons.Material.Filled.Visibility" 
+                               Color="Color.Info" 
+                               Size="Size.Small" 
+                               OnClick="@(() => ShowMasterDetails(context))" 
+                               Title="View Details" />
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" 
+                               Color="Color.Primary" 
+                               Size="Size.Small" 
+                               OnClick="@(() => EditProject(context))" 
+                               Title="Edit" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" 
+                               Color="Color.Error" 
+                               Size="Size.Small" 
+                               OnClick="@(() => DeleteProject(context.ProjectId))" 
+                               Title="Delete" />
+            </MudStack>
+        </MudTd>
+    </RowTemplate>
+    <PagerContent>
+        <MudTablePager />
+    </PagerContent>
+</MudTable>
+</MudContainer>
+
+@code {
+    private List<ProjectsMaster> _allProjects = new(); // Updated to ProjectsMaster
+    private List<string> _distinctStatuses = new();
+    private List<string> _distinctDepts = new();
+    private List<string> _availableYears = new();
+
+    private string _yearFilter = "2025-26";
+    private string _search = "", _status = "All", _timelineFilter = "All";
+    private string _deptFilter = "All", _sectionFilter = "All";
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadInitialData();
+        // Updated to use the correct property names from ProjectsMaster
+        _distinctStatuses = GetDistinctValues(p => p.OverallStatus);
+        _distinctDepts = GetDistinctValues(p => p.BUSINESS_OWNER_DEPT_NAME);
+        GenerateFinancialYears();
+    }
+
+    private async Task LoadInitialData()
+    {
+        // Ensure your service has this method to return the new entity
+        _allProjects = await ProjectService.GetProjectsMastersAsync();
+    }
+
+    private void GenerateFinancialYears()
+    {
+        _availableYears = new List<string>();
+        int startYear = 2025;
+        for (int i = 0; i < 5; i++)
+        {
+            int year = startYear - i;
+            string fy = $"{year}-{(year + 1).ToString().Substring(2)}";
+            _availableYears.Add(fy);
+        }
+    }
+
+
+    // 1. Update the Visibility Dialog to use ProjectsMaster
+    // 1. Update the Visibility Dialog to use ProjectsMaster and full screen width
+    private void ShowMasterDetails(ProjectsMaster project)
+    {
+        // The key here MUST match the [Parameter] name in the Dialog file
+        var parameters = new DialogParameters { ["Projects"] = project };
+
+        var options = new DialogOptions
+        {
+            FullWidth = true,
+            MaxWidth = MaxWidth.ExtraLarge, // Changed from Medium to match Add/Edit windows
+            CloseButton = true,
+            BackdropClick = true
+        };
+
+        // Displays: "PROJ-001 | Website Redesign"
+        string dialogTitle = $" {project?.ProjectName} | {project?.ProjectCode}";
+
+        DialogService.Show<ProjectDialog>(dialogTitle, parameters, options);
+    }
+
+    // 2. Update the helper for distinct values
+    private List<string> GetDistinctValues(System.Func<ProjectsMaster, string?> selector) =>
+        _allProjects.Select(selector)
+                    .Where(v => !string.IsNullOrEmpty(v))
+                    .Distinct()
+                    .OrderBy(v => v)
+                    .ToList()!;
+
+
+    private IEnumerable<ProjectsMaster> FilteredProjects
+    {
+        get
+        {
+            return _allProjects.Where(p =>
+                (string.IsNullOrWhiteSpace(_search) ||
+                 (p.ProjectName?.Contains(_search, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                 (p.SpName?.Contains(_search, StringComparison.OrdinalIgnoreCase) ?? false)) &&
+                (_status == "All" || p.OverallStatus == _status) &&
+                (_deptFilter == "All" || p.BUSINESS_OWNER_DEPT_NAME == _deptFilter) &&
+                (_sectionFilter == "All" || p.BUSINESS_OWNER_SEC_NAME == _sectionFilter)
+            );
+        }
+    }
+
+    
+
+    private async Task OpenAddProjectDialog()
+    {
+        var options = new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.ExtraLarge, CloseButton = true };
+
+        var pm = new ProjectsMaster();
+        var ms = new ProjectMilestone();
+        var pi = new ProjectIssue();
+        var pr = new ProjectResource();
+        var dc = new Document();
+
+        var parameters = new DialogParameters
+        {
+            ["Projects"] = pm,
+            ["Milestone"] = ms,
+            ["ProjectIssue"] = pi,
+            ["ProjectResource"] = pr,
+            ["Document"] = dc
+        };
+
+        var dialog = DialogService.Show<ProjectEntryDialog>("Add New Project", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled)
+        {
+            Snackbar.Add("Project workflow completed!", Severity.Success);
+            await LoadInitialData();
+        }
+    }
+
+    private void OnDepartmentChanged(string newDept)
+    {
+        _deptFilter = newDept;
+        _sectionFilter = "All";
+    }
+
+    private List<string> GetFilteredSections()
+    {
+        if (_deptFilter == "All") return new List<string>();
+
+        return _allProjects
+            .Where(p => p.BUSINESS_OWNER_DEPT_NAME == _deptFilter && !string.IsNullOrEmpty(p.BUSINESS_OWNER_SEC_NAME))
+            .Select(p => p.BUSINESS_OWNER_SEC_NAME!)
+            .Distinct()
+            .OrderBy(s => s)
+            .ToList();
+    }
+
+    private async Task EditProject(ProjectsMaster project)
+    {
+        // 1. Fetch ALL associated records as Lists to match the Dialog's expectations
+        // This ensures existing data is loaded into the tables within the dialog
+        var milestoneList = await ProjectService.GetMilestoneListByProjectAsync(project.ProjectCode);
+        var issueList = await ProjectService.GetIssueListByProjectAsync(project.ProjectCode);
+        var resourceList = await ProjectService.GetResourceListByProjectAsync(project.ProjectCode);
+        var documentList = await ProjectService.GetDocumentListByProjectAsync(project.ProjectCode);
+
+        // 2. Prepare single "Entry" objects for the form fields (the top part of the dialog tabs)
+        // We initialize these as new objects so the entry forms are clean for adding new items
+        var msEntry = new ProjectMilestone { Status = "Pending" };
+        var piEntry = new ProjectIssue { Status = "Open", DateRaised = DateTime.Now };
+        var prEntry = new ProjectResource
+        {
+            ProjectCode = project.ProjectCode,
+            ProjectId = project.ProjectId
+        };
+        var dcEntry = new Document();
+
+        // 3. Map parameters precisely to the [Parameter] properties in ProjectEntryDialog.razor
+        var parameters = new DialogParameters
+        {
+            ["Projects"] = project,
+
+            // Single Entry Objects for the Form Fields
+            ["Milestone"] = msEntry,
+            ["ProjectIssue"] = piEntry,
+            ["ProjectResource"] = prEntry,
+            ["Document"] = dcEntry,
+
+            // Batch Lists for the MudTables
+            // Note: These must match the variable names in ProjectEntryDialog's @code block
+            ["MilestoneList"] = milestoneList,
+            ["IssueList"] = issueList,
+            ["ResourceList"] = resourceList,
+            ["DocumentList"] = documentList
+        };
+
+        // 4. Configure Dialog Options
+        var options = new DialogOptions
+        {
+            FullWidth = true,
+            MaxWidth = MaxWidth.ExtraLarge,
+            CloseButton = true,
+           
+            // Prevent accidental closing while typing
+        };
+
+        // 5. Show Dialog and Handle Result
+        var dialog = DialogService.Show<ProjectEntryDialog>("Edit Project", parameters, options);
+        var result = await dialog.Result; 
+
+        if (!result.Canceled)
+        {
+            await LoadInitialData(); // Refresh the main table
+            Snackbar.Add("Project and associated records updated successfully", Severity.Success);
+        }
+    }
+
+
+    private async Task DeleteProject(int projectId)
+    {
+        // Show a confirmation dialog so users don't delete by accident
+        var parameters = new DialogParameters     
+    {
+        { "ContentText", "Are you sure you want to delete this project? This will also remove all associated milestones, issues, resources, and documents." },
+        { "ButtonText", "Delete All" },
+        { "Color", Color.Error }
+    };
+
+        var options = new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.ExtraSmall };
+        var dialog = DialogService.Show<MudMessageBox>("Confirm Delete", parameters, options);
+
+        // MudMessageBox implementation varies; if using standard MudBlazor:
+        bool? result = await DialogService.ShowMessageBox(
+            "Warning",
+            "Delete this project and ALL related data? This cannot be undone.",
+            yesText: "Delete", cancelText: "Cancel");
+
+        if (result == true)
+        {
+            var success = await ProjectService.DeleteProjectAsync(projectId);
+
+            if (success)
+            {
+                Snackbar.Add("Project and all related data deleted successfully.", Severity.Success);
+                await LoadInitialData(); // Refresh the table
+            }
+            else
+            {
+                Snackbar.Add("Error deleting project. Check logs for details.", Severity.Error);
+            }
+        }
+    }
+}

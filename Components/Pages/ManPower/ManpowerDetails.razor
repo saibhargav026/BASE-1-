@@ -1,0 +1,215 @@
+﻿@page "/manpower/details"
+@using DIT_DIARY_PORTAL.Interfaces
+@using DIT_DIARY_PORTAL.Models.Entities
+@inject IManpowerService ManpowerService
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+
+@* Local JavaScript to handle file downloads *@
+<script>
+    function saveAsFile(fileName, byteBase64) {
+        var link = document.createElement('a');
+        link.download = fileName;
+        link.href = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + byteBase64;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+</script>
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    <MudText Typo="Typo.h4" Class="mb-6" Style="font-weight: bold;">Staff Information Details</MudText>
+
+    @* --- ACTIONS & FILTERS SECTION --- *@
+    <MudPaper Class="pa-4 mb-4" Elevation="3">
+        <MudGrid AlignItems="AlignItems.Center">
+            @* Search Filter *@
+            <MudItem xs="12" md="3">
+                <MudTextField @bind-Value="_search" Label="Search Name/PF" Variant="Variant.Outlined" Dense="true"
+                              Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true" />
+            </MudItem>
+
+            @* Zone Dropdown *@
+            <MudItem xs="12" md="2">
+                <MudSelect T="string" Label="Zone" Value="@_zoneFilter" ValueChanged="OnZoneChanged" Variant="Variant.Outlined" Dense="true">
+                    <MudSelectItem Value="@("All")">All Zones</MudSelectItem>
+                    @foreach (var z in _distinctZones)
+                    {
+                        <MudSelectItem Value="@z">@z</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+
+            @* Region Dropdown (Cascading) *@
+            <MudItem xs="12" md="2">
+                <MudSelect T="string" Label="Region" @bind-Value="_regionFilter" Variant="Variant.Outlined" Dense="true">
+                    <MudSelectItem Value="@("All")">All Regions</MudSelectItem>
+                    @foreach (var r in _filteredRegions)
+                    {
+                        <MudSelectItem Value="@r">@r</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+
+            @* Action Buttons Group *@
+            <MudItem xs="12" md="5" Class="d-flex align-center justify-end gap-2">
+                @* Download Template *@
+                <MudTooltip Text="Download Sample Template">
+                    <MudIconButton Icon="@Icons.Material.Filled.Description"
+                                   Color="Color.Warning"
+                                   Variant="Variant.Filled"
+                                   Size="Size.Large"
+                                   OnClick="DownloadTemplate" />
+                </MudTooltip>
+
+                @* Upload Excel *@
+                <MudTooltip Text="Upload Manpower Excel">
+                    <MudFileUpload T="IBrowserFile" FilesChanged="UploadExcel" Accept=".xlsx">
+                        <ActivatorContent>
+                            <MudIconButton Icon="@Icons.Material.Filled.FileUpload"
+                                           Color="Color.Info"
+                                           Variant="Variant.Filled"
+                                           Size="Size.Large" />
+                        </ActivatorContent>
+                    </MudFileUpload>
+                </MudTooltip>
+
+                @* Export Filtered Data *@
+                <MudTooltip Text="Export Filtered Data">
+                    <MudIconButton Icon="@Icons.Material.Filled.FileDownload"
+                                   Color="Color.Success"
+                                   Variant="Variant.Filled"
+                                   Size="Size.Large"
+                                   OnClick="ExportToExcel" />
+                </MudTooltip>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @* --- DATA TABLE --- *@
+    <MudTable Items="@FilteredItems" Hover="true" Striped="true" FixedHeader="true" Height="600px" RowsPerPage="20" Dense="true" Bordered="true">
+        <HeaderContent>
+            <MudTh>PF NO</MudTh>
+            <MudTh>Name</MudTh>
+            <MudTh>Designation</MudTh>
+            <MudTh>Region</MudTh>
+            <MudTh>Scale</MudTh>
+            <MudTh>Zone</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="PF NO">@context.PF_NO</MudTd>
+            <MudTd DataLabel="Name"><b>@context.NAME</b></MudTd>
+            <MudTd DataLabel="Designation">@context.JOB_DESC</MudTd>
+            <MudTd DataLabel="Region">@context.REGION_NAME</MudTd>
+            <MudTd DataLabel="Scale">@context.SCALE_DESC</MudTd>
+            <MudTd DataLabel="Zone">@context.ZONE_NAME</MudTd>
+        </RowTemplate>
+        <PagerContent>
+            <MudTablePager PageSizeOptions="new int[] { 20, 50, 100 }" />
+        </PagerContent>
+    </MudTable>
+</MudContainer>
+
+@code {
+    private List<ManpowerDetail> _allStaff = new();
+    private List<ManpowerDetail> _baseStaff = new();
+    private string _search = "", _zoneFilter = "All", _regionFilter = "All";
+    private List<string> _distinctZones = new();
+    private List<string> _filteredRegions = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _allStaff = await ManpowerService.GetAllStaffAsync();
+
+        // BASE FILTER: IT Officers OR (Location 500014 AND Not Specialist)
+        _baseStaff = _allStaff.Where(x =>
+            x.SPCL_OFFICER_DESC == "INFORMATION TECHNOLOGY OFFICER" ||
+            (x.LOCATION == "500014" && x.SPCL_OFFICER_DESC == "Not Specialist")
+        ).ToList();
+
+        _distinctZones = _baseStaff.Select(x => x.ZONE_NAME).Where(x => !string.IsNullOrEmpty(x)).Distinct().OrderBy(x => x).ToList()!;
+        UpdateRegionList();
+    }
+
+    private void OnZoneChanged(string newZone)
+    {
+        _zoneFilter = newZone;
+        _regionFilter = "All";
+        UpdateRegionList();
+    }
+
+    private void UpdateRegionList()
+    {
+        var query = _baseStaff.AsEnumerable();
+        if (_zoneFilter != "All") query = query.Where(x => x.ZONE_NAME == _zoneFilter);
+        _filteredRegions = query.Select(x => x.REGION_NAME).Where(x => !string.IsNullOrEmpty(x)).Distinct().OrderBy(x => x).ToList()!;
+    }
+
+    private IEnumerable<ManpowerDetail> FilteredItems => _baseStaff.Where(x =>
+        (string.IsNullOrWhiteSpace(_search) || (x.PF_NO?.Contains(_search) ?? false) || (x.NAME?.Contains(_search, StringComparison.OrdinalIgnoreCase) ?? false)) &&
+        (_zoneFilter == "All" || x.ZONE_NAME == _zoneFilter) &&
+        (_regionFilter == "All" || x.REGION_NAME == _regionFilter)
+    );
+
+    private async Task DownloadTemplate()
+    {
+        try
+        {
+            var fileBytes = ManpowerService.GenerateManpowerTemplate();
+            var base64Data = Convert.ToBase64String(fileBytes);
+            await JS.InvokeVoidAsync("saveAsFile", "Manpower_Upload_Template.xlsx", base64Data);
+            Snackbar.Add("Sample template downloaded.", Severity.Info);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task UploadExcel(IBrowserFile file)
+    {
+        if (file != null)
+        {
+            try
+            {
+                using var stream = file.OpenReadStream(maxAllowedSize: 15 * 1024 * 1024);
+                var result = await ManpowerService.UploadManpowerExcelAsync(stream);
+
+                if (result.SuccessCount > 0)
+                {
+                    await LoadData(); // Refresh UI
+                    Snackbar.Add($"Successfully imported {result.SuccessCount} records.", Severity.Success);
+                }
+                else
+                {
+                    Snackbar.Add($"Upload failed: {result.ErrorMessage}", Severity.Error);
+                }
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+            }
+        }
+    }
+
+    private async Task ExportToExcel()
+    {
+        try
+        {
+            // Ensure GenerateManpowerExcel exists in IManpowerService
+            var fileBytes = ManpowerService.GenerateManpowerExcel(FilteredItems);
+            var base64Data = Convert.ToBase64String(fileBytes);
+            await JS.InvokeVoidAsync("saveAsFile", $"Manpower_Report_{DateTime.Now:yyyyMMdd}.xlsx", base64Data);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add("Export failed.", Severity.Error);
+            Console.WriteLine(ex.Message);
+        }
+    }
+}

@@ -1,0 +1,64 @@
+﻿@inject IConfiguration Config
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/@(Config.GetValue<string>("BasePath"))" /> 
+    <link rel="stylesheet" href="bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="DIT_DIARY_PORTAL.styles.css" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+
+    @* Standard MudBlazor Fonts and CSS *@
+    <link href="css/roboto.css" rel="stylesheet" />
+    <link href="_content/MudBlazor/MudBlazor.min.css" rel="stylesheet" />
+
+    <HeadOutlet @rendermode="InteractiveServer" />
+</head>
+
+<body>
+    <Routes @rendermode="InteractiveServer" />
+
+    @* 1. Load the core Blazor framework script first *@
+    <script src="_framework/blazor.web.js"></script>
+
+    @* 2. Load MudBlazor script AFTER blazor.web.js *@
+    <script src="_content/MudBlazor/MudBlazor.min.js?v=8.15.0"></script>
+
+    @* 3. JavaScript Helper for CSV Export *@
+    @* <script>
+        window.downloadFile = (fileName, base64String) => {
+            const link = document.createElement('a');
+            link.download = fileName;
+            link.href = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + base64String;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        };
+    </script> *@
+    <script>
+        window.downloadFile = (fileName, base64String) => {
+            const link = document.createElement('a');
+            link.download = fileName;
+            link.href = 'data:application/octet-stream;base64,' + base64String;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+               window.downloadFileFromBase64 = (filename, base64, contentType) => {
+            const link = document.createElement('a');
+            link.download = filename;
+            link.href = `data:${contentType};base64,${base64}`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        
+        };
+    </script>
+    @* <script src="https://cdn.jsdelivr.net/npm/chart.js"></script> *@
+</body>
+
+</html>

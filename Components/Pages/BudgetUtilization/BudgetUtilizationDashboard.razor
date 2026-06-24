@@ -1,0 +1,231 @@
+﻿@page "/budget/dashboard"
+@using DIT_DIARY_PORTAL.Models.DTO
+@using DIT_DIARY_PORTAL.Models.Entities
+@using DIT_DIARY_PORTAL.Interfaces
+@inject IBudgetService BudgetService
+@inject NavigationManager Navigation
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    @* --- HEADER SECTION --- *@
+    <MudPaper Class="pa-4 mb-4" Elevation="3" Style="border-radius: 12px;">
+        <MudGrid AlignItems="AlignItems.Center">
+            <MudItem xs="12" lg="3">
+                <MudText Typo="Typo.h5" Color="Color.Primary"><b>Budget Utilization Dashboard</b></MudText>
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">Independent tracking for Capital & Revenue</MudText>
+            </MudItem>
+
+            <MudItem xs="12" lg="7">
+                <MudGrid Spacing="2">
+                    <MudItem xs="12" sm="6">
+                        <MudPaper Class="@GetCardClass("Capital")" @onclick="@(() => SetView("Capital"))" Style="cursor:pointer; border-radius: 8px;">
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                                <div>
+                                    <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">CAPITAL BUDGET</MudText>
+                                    <MudText Typo="Typo.h5"><b>@GetHeaderCardSum("Capital").ToString("N2")</b> <small>Cr.</small></MudText>
+                                </div>
+                                <MudIcon Icon="@Icons.Material.Filled.AccountBalance" Color="@(_currentView == "Capital" ? Color.Primary : Color.Default)" Size="Size.Large" />
+                            </MudStack>
+                        </MudPaper>
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudPaper Class="@GetCardClass("Revenue")" @onclick="@(() => SetView("Revenue"))" Style="cursor:pointer; border-radius: 8px;">
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+                                <div>
+                                    <MudText Typo="Typo.subtitle2" Class="mud-text-secondary">REVENUE BUDGET</MudText>
+                                    <MudText Typo="Typo.h5"><b>@GetHeaderCardSum("Revenue").ToString("N2")</b> <small>Cr.</small></MudText>
+                                </div>
+                                <MudIcon Icon="@Icons.Material.Filled.TrendingUp" Color="@(_currentView == "Revenue" ? Color.Primary : Color.Default)" Size="Size.Large" />
+                            </MudStack>
+                        </MudPaper>
+                    </MudItem>
+                </MudGrid>
+            </MudItem>
+
+            <MudItem xs="12" lg="2">
+                <MudStack Spacing="0">
+                    <MudSelect T="string" Label="FY" Value="@GetCurrentFy()" ValueChanged="OnFyFilterChanged" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense">
+                        <MudSelectItem Value="@("All")">All years</MudSelectItem>
+                        @foreach (var fy in _availableFys)
+                        {
+                            <MudSelectItem Value="@fy">@fy</MudSelectItem>
+                        }
+                    </MudSelect>
+                    @if (GetCurrentFy() != "All")
+                    {
+                        var latest = GetLatestMonthInDb(GetCurrentFy());
+                        if (!string.IsNullOrEmpty(latest))
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Info" Style="font-weight:700; line-height:1.2;" Class="mt-1">
+                                 Budget Utilization Upto: <br /> @latest
+                            </MudText>
+                        }
+                    }
+                </MudStack>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @* --- FILTERS --- *@
+    <MudPaper Class="pa-4 mb-6" Elevation="3">
+        <MudGrid AlignItems="AlignItems.Center">
+            <MudItem xs="12" sm="1"><MudText Typo="Typo.button" Color="Color.Primary"><b>Filters:</b></MudText></MudItem>
+            <MudItem xs="6" sm="3">
+                <MudSelect T="string" Label="Quarter" Value="@GetCurrentQuarter()" ValueChanged="OnQuarterFilterChanged" Variant="Variant.Outlined" Dense="true">
+                    <MudSelectItem Value="@("All")">All Quarters</MudSelectItem>
+                    <MudSelectItem Value="@("Q1")">Q1 (Apr-Jun)</MudSelectItem>
+                    <MudSelectItem Value="@("Q2")">Q2 (Jul-Sep)</MudSelectItem>
+                    <MudSelectItem Value="@("Q3")">Q3 (Oct-Dec)</MudSelectItem>
+                    <MudSelectItem Value="@("Q4")">Q4 (Jan-Mar)</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="6" sm="3">
+                <MudSelect T="string" Label="Month" Value="@GetCurrentMonth()" ValueChanged="OnMonthFilterChanged" Variant="Variant.Outlined" Dense="true">
+                    <MudSelectItem Value="@("All")">All Months</MudSelectItem>
+                    @foreach (var month in _months)
+                    {
+                        <MudSelectItem Value="@month">@month</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="5" Class="d-flex justify-end">
+                <MudChip T="string" Color="Color.Default" Variant="Variant.Text">Active: <b>@_currentView</b></MudChip>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @* --- CHARTS & SUMMARY --- *@
+    <MudGrid Spacing="3" Class="mb-6">
+        <MudItem xs="12">
+            <MudPaper Class="pa-6" Elevation="3">
+                <MudGrid Justify="Justify.Center" AlignItems="AlignItems.Center">
+                    <MudItem xs="12" md="4" Class="d-flex flex-column align-center">
+                        @if (_stats.PieData != null && _stats.PieData.Length > 0)
+                        {
+                            <MudChart @key="_chartKey" ChartType="ChartType.Pie" InputData="@_stats.PieData" InputLabels="@_stats.PieLabels" Width="300px" Height="300px" />
+                            <MudText Typo="Typo.caption" Class="mt-2">Utilization by Section (Cr.)</MudText>
+                        }
+                        else
+                        {
+                            @* Fixed continuous loading issue *@
+                            <MudStack AlignItems="AlignItems.Center" Class="pa-10">
+                                <MudIcon Icon="@Icons.Material.Filled.SearchOff" Size="Size.Large" Color="Color.Surface" />
+                                <MudText Typo="Typo.body1" Color="Color.Secondary">No data found for applied filter</MudText>
+                            </MudStack>
+                        }
+                    </MudItem>
+                    <MudItem xs="12" md="8">
+                        <MudGrid Spacing="2">
+                            <MudItem xs="6" sm="@(_currentView == "Revenue" ? 4 : 3)">
+                                <MudPaper Class="pa-4" Style="background-color: #e3f2fd;" Elevation="0">
+                                    <MudText Typo="Typo.subtitle2">Total Allotted</MudText>
+                                    <MudText Typo="Typo.h5"><b>@_stats.TotalAllotted.ToString("N2")</b></MudText>
+                                </MudPaper>
+                            </MudItem>
+                            <MudItem xs="6" sm="@(_currentView == "Revenue" ? 4 : 3)">
+                                <MudPaper Class="pa-4" Style="background-color: #e8f5e9;" Elevation="0">
+                                    <MudText Typo="Typo.subtitle2">Total Utilized</MudText>
+                                    <MudText Typo="Typo.h5" Color="Color.Success"><b>@_stats.TotalUtilized.ToString("N2")</b></MudText>
+                                </MudPaper>
+                            </MudItem>
+                            @if (_currentView == "Revenue")
+                            {
+                                <MudItem xs="12" sm="4">
+                                    <MudPaper Class="pa-4" Style="background-color: #e0f2f1;" Elevation="0">
+                                        <MudText Typo="Typo.subtitle2">Utilization %</MudText>
+                                        <MudText Typo="Typo.h5" Color="Color.Info"><b>@(_stats.TotalAllotted > 0 ? (_stats.TotalUtilized / _stats.TotalAllotted * 100).ToString("F2") : "0.00")%</b></MudText>
+                                    </MudPaper>
+                                </MudItem>
+                            }
+                            @if (_currentView == "Capital")
+                            {
+                                <MudItem xs="6" sm="3"><MudPaper Class="pa-4" Style="background-color: #fff3e0;" Elevation="0"><MudText Typo="Typo.subtitle2">Fresh</MudText><MudText Typo="Typo.h5">@_stats.TotalFresh.ToString("N2")</MudText></MudPaper></MudItem>
+                                <MudItem xs="6" sm="3"><MudPaper Class="pa-4" Style="background-color: #fce4ec;" Elevation="0"><MudText Typo="Typo.subtitle2">Spill-over</MudText><MudText Typo="Typo.h5">@_stats.TotalSpillover.ToString("N2")</MudText></MudPaper></MudItem>
+                                <MudItem xs="12" Class="mt-4">
+                                    <MudText Typo="Typo.subtitle1"><b>Quarterly Breakdown (Capital)</b></MudText>
+                                    <MudSimpleTable Striped="true" Bordered="true" Dense="true">
+                                        <thead><tr><th>Details</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>Total</th></tr></thead>
+                                        <tbody>
+                                            @foreach (var cat in new[] { "Total", "Fresh", "Spill", "Actual" })
+                                            {
+                                                <tr><td><b>@cat</b></td><td>@GetQuarterTotal(cat, "Q1").ToString("N2")</td><td>@GetQuarterTotal(cat, "Q2").ToString("N2")</td><td>@GetQuarterTotal(cat, "Q3").ToString("N2")</td><td>@GetQuarterTotal(cat, "Q4").ToString("N2")</td><td><b>@((GetQuarterTotal(cat, "Q1") + GetQuarterTotal(cat, "Q2") + GetQuarterTotal(cat, "Q3") + GetQuarterTotal(cat, "Q4")).ToString("N2"))</b></td></tr>
+                                            }
+                                        </tbody>
+                                    </MudSimpleTable>
+                                </MudItem>
+                            }
+                        </MudGrid>
+                    </MudItem>
+                </MudGrid>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+</MudContainer>
+
+@code {
+    private List<BudgetUtilization> _allData = new();
+    private BudgetDashboardStats _stats = new();
+    private List<string> _availableFys = new();
+    private string _currentView = "Capital";
+    private Guid _chartKey = Guid.NewGuid();
+    private readonly List<string> _months = new() { "April", "May", "June", "July", "August", "September", "October", "November", "December", "January", "February", "March" };
+    private string _capFy = "", _capMonth = "All", _capQuarter = "All", _revFy = "", _revMonth = "All", _revQuarter = "All";
+
+    protected override async Task OnInitializedAsync()
+    {
+        GenerateFinancialYears();
+        _allData = await BudgetService.GetBudgetUtilizationsAsync();
+
+        if (_allData.Any())
+        {
+            var latestFy = _allData.OrderByDescending(x => x.FINANCIAL_YEAR).FirstOrDefault()?.FINANCIAL_YEAR ?? "2025-26";
+            _capFy = _revFy = latestFy;
+            var latestMo = GetLatestMonthInDb(latestFy);
+            _capMonth = _revMonth = string.IsNullOrEmpty(latestMo) ? "All" : latestMo;
+        }
+        RefreshDashboard();
+    }
+
+    private void GenerateFinancialYears() { for (int i = 0; i < 5; i++) { int y = 2025 - i; _availableFys.Add($"{y}-{(y + 1).ToString().Substring(2)}"); } }
+
+    private void RefreshDashboard()
+    {
+        var fy = GetCurrentFy(); var mo = GetCurrentMonth(); var q = GetCurrentQuarter();
+        _stats = BudgetService.GetDashboardStats(_allData, _currentView, fy, mo, q);
+        var filtered = BudgetService.GetFilteredList(_allData, _currentView, fy, mo, q, null).ToList();
+
+        _stats.TotalAllotted = filtered.Sum(x => (x.FRESH_BUDGET ?? 0) + (x.SPILL_OVER_BUDGET ?? 0));
+        _stats.TotalUtilized = filtered.Sum(x => x.ACTUAL_BUDGET ?? 0);
+        _stats.TotalFresh = filtered.Sum(x => x.FRESH_BUDGET ?? 0);
+        _stats.TotalSpillover = filtered.Sum(x => x.SPILL_OVER_BUDGET ?? 0);
+
+        var groups = filtered
+            .Where(x => (x.ACTUAL_BUDGET ?? 0) > 0) // Only group items with actual utilization
+            .GroupBy(x => x.SECTION ?? "Unassigned")
+            .Select(g => new { Name = g.Key, Val = (double)g.Sum(x => x.ACTUAL_BUDGET ?? 0) })
+            .ToList();
+
+        _stats.PieData = groups.Select(x => x.Val).ToArray(); 
+        _stats.PieLabels = groups.Select(x => x.Name).ToArray();
+        
+        _chartKey = Guid.NewGuid();
+    }
+
+    private string GetCurrentFy() => _currentView == "Capital" ? _capFy : _revFy;
+    private string GetCurrentMonth() => _currentView == "Capital" ? _capMonth : _revMonth;
+    private string GetCurrentQuarter() => _currentView == "Capital" ? _capQuarter : _revQuarter;
+
+    private string GetLatestMonthInDb(string fy)
+    {
+        var dbMonths = _allData.Where(x => x.FINANCIAL_YEAR == fy && (x.ACTUAL_BUDGET > 0))
+                              .Select(x => x.MONTH).Distinct().ToList();
+        return _months.Where(m => dbMonths.Contains(m)).LastOrDefault() ?? "";
+    }
+
+    private decimal GetHeaderCardSum(string type) => _allData.Where(x => x.BUDGET_TYPE == type && ((type == "Capital" ? _capFy : _revFy) == "All" || x.FINANCIAL_YEAR == (type == "Capital" ? _capFy : _revFy))).Sum(x => (x.FRESH_BUDGET ?? 0) + (x.SPILL_OVER_BUDGET ?? 0));
+    private decimal GetQuarterTotal(string cat, string q) => BudgetService.CalculateQuarterlyTotal(_allData, cat, q, _currentView, GetCurrentFy());
+    private string GetCardClass(string view) => _currentView == view ? "pa-4 mud-alert-info border-2 border-solid mud-border-primary" : "pa-4 bg-white border-2 border-solid mud-border-lines-default";
+    private void SetView(string view) { _currentView = view; RefreshDashboard(); }
+    private void OnFyFilterChanged(string v) { if (_currentView == "Capital") _capFy = v; else _revFy = v; RefreshDashboard(); }
+    private void OnMonthFilterChanged(string v) { if (_currentView == "Capital") _capMonth = v; else _revMonth = v; RefreshDashboard(); }
+    private void OnQuarterFilterChanged(string v) { if (_currentView == "Capital") _capQuarter = v; else _revQuarter = v; RefreshDashboard(); }
+}

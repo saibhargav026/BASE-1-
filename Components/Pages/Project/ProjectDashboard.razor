@@ -1,0 +1,208 @@
+﻿@page "/"
+@page "/project/dashboard"
+@using DIT_DIARY_PORTAL.Interfaces
+@using DIT_DIARY_PORTAL.Models.DTO
+@using System.Globalization
+@using DIT_DIARY_PORTAL.Models.Entities
+@inject IProjectMasterService ProjectService
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    <div class="d-flex justify-space-between align-center mb-6">
+        <div>
+            <MudText Typo="Typo.h4">Project Management Dashboard</MudText>
+            <MudText Typo="Typo.subtitle1" Color="Color.Primary"><b>Financial Year: @_selectedYear</b></MudText>
+        </div>
+        <div style="width: 200px;">
+            <MudSelect T="string" Label="Financial Year" Value="@_selectedYear" ValueChanged="OnYearChanged" Variant="Variant.Outlined" Dense="true">
+                <MudSelectItem Value="@("All")">All Years</MudSelectItem>
+                @foreach (var fy in _availableYears)
+                {
+                    <MudSelectItem Value="@fy">@fy</MudSelectItem>
+                }
+            </MudSelect>
+        </div>
+    </div>
+
+    @* KPI Cards (Reactive to Filter) *@
+    <MudGrid Justify="Justify.Center" Spacing="2" Class="mb-6">
+        <MudItem xs="6" sm="2">
+            <MudPaper Class="pa-3 rounded-lg d-flex flex-column align-center" Style="background: #e3f2fd; border-top: 4px solid #1e88e5;" Elevation="2">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">Total Projects</MudText>
+                <MudText Typo="Typo.h6" Color="Color.Primary"><b>@_stats.TotalProjects</b></MudText>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="6" sm="2">
+            <MudPaper Class="pa-3 rounded-lg d-flex flex-column align-center" Style="background: #e8f5e9; border-top: 4px solid #43a047;" Elevation="2">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">Total Cost</MudText>
+                <MudText Typo="Typo.h6" Color="Color.Success">
+                    <b>@_stats.TotalCost.ToString("N2", new CultureInfo("en-IN")) Cr.</b>
+                </MudText>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="6" sm="2">
+            <MudPaper Class="pa-3 rounded-lg d-flex flex-column align-center" Style="background: #fff3e0; border-top: 4px solid #fb8c00;" Elevation="2">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">Active Vendors</MudText>
+                <MudText Typo="Typo.h6" Style="color: #fb8c00;"><b>@_stats.TotalVendorsCount</b></MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="6" sm="2">
+            <MudPaper Class="pa-3 rounded-lg d-flex flex-column align-center" Style="background: #f1f8e9; border-top: 4px solid #4caf50;" Elevation="2">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">On Track</MudText>
+                <MudText Typo="Typo.h6" Color="Color.Success"><b>@_stats.OnTrackCount</b></MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="6" sm="2">
+            <MudPaper Class="pa-3 rounded-lg d-flex flex-column align-center" Style="background: #fffde7; border-top: 4px solid #fbc02d;" Elevation="2">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">Delayed</MudText>
+                <MudText Typo="Typo.h6" Color="Color.Warning"><b>@_stats.DelayedCount</b></MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="6" sm="2">
+            <MudPaper Class="pa-3 rounded-lg d-flex flex-column align-center" Style="background: #fafafa; border-top: 4px solid #9e9e9e;" Elevation="2">
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">Dropped</MudText>
+                <MudText Typo="Typo.h6" Color="Color.Default"><b>@_stats.DroppedCount</b></MudText>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    @* Charts Section *@
+    <MudGrid>
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-4 rounded-lg d-flex flex-column align-center" Elevation="3">
+                <MudText Typo="Typo.button" Class="mb-2">Project Status Distribution</MudText>
+                @if (_stats.PieData != null && _stats.PieData.Length > 0)
+                {
+                    <MudChart ChartType="ChartType.Pie" InputData="@_stats.PieData" InputLabels="@_stats.PieLabels" Width="250px" Height="250px" />
+                }
+                else
+                {
+                    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+                }
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-4 rounded-lg d-flex flex-column align-center" Elevation="3">
+                <MudText Typo="Typo.button" Class="mb-2">Overall Timeline Health</MudText>
+                @if (_stats.TimelineStatusData != null)
+                {
+                    <MudChart ChartType="ChartType.Donut" InputData="@_stats.TimelineStatusData" InputLabels="@_stats.TimelineStatusLabels" Width="250px" Height="250px" />
+                }
+                else
+                {
+                    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+                }
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-4 rounded-lg d-flex flex-column align-center" Elevation="3">
+                <MudText Typo="Typo.button" Class="mb-2">Top 5 Vendors by Value</MudText>
+                @if (_stats.VendorData != null && _stats.VendorData.Length > 0)
+                {
+                    <MudChart ChartType="ChartType.Bar" ChartSeries="@_vendorSeries" XAxisLabels="@_stats.VendorLabels" Width="100%" Height="300px" />
+                }
+                else
+                {
+                    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+                }
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-4 rounded-lg d-flex flex-column align-center" Elevation="3">
+                @* This Chart now uses _trendStats which ignores the year filter *@
+                <MudText Typo="Typo.button" Class="mb-2">Project Launch Trend (Historical)</MudText>
+                @if (_trendStats.TimelineData != null && _trendStats.TimelineData.Length > 0)
+                {
+                    <MudChart ChartType="ChartType.Line" ChartSeries="@_trendSeries" XAxisLabels="@_trendStats.TimelineLabels" Width="100%" Height="300px" />
+                }
+                else
+                {
+                    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+</MudContainer>
+
+@code {
+    private ProjectDashboardStats _stats = new();
+    private ProjectDashboardStats _trendStats = new(); // Added for the trend graph
+    private List<ProjectMaster> _allProjects = new();
+    private List<ProjectsMaster> _allProject = new();
+    private List<string> _availableYears = new();
+    private string _selectedYear = "2025-26";
+
+    // Chart Series wrappers for MudChart
+    private List<ChartSeries> _vendorSeries = new();
+    private List<ChartSeries> _trendSeries = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _allProjects = await ProjectService.GetProjectMastersAsync();
+
+        // Pre-calculate Trend Stats once from the full data set
+        _trendStats = ProjectService.GetDashboardStats(_allProjects);
+        _trendSeries = new List<ChartSeries>()
+        {
+            new ChartSeries() { Name = "Projects Launched", Data = _trendStats.TimelineData }
+        };
+
+        GenerateFinancialYears();
+        RefreshStats();
+    }
+
+    private void GenerateFinancialYears()
+    {
+        _availableYears = new List<string>();
+        int currentYear = 2025;
+        for (int i = 0; i < 5; i++)
+        {
+            int year = currentYear - i;
+            string fy = $"{year}-{(year + 1).ToString().Substring(2)}";
+            _availableYears.Add(fy);
+        }
+    }
+
+    private void OnYearChanged(string year)
+    {
+        _selectedYear = year;
+        RefreshStats();
+    }
+
+    // Components/Pages/Project/ProjectDashboard.razor
+
+    private void RefreshStats()
+    {
+        var filtered = _allProjects;
+
+        // Apply Financial Year Filter
+        if (_selectedYear != "All")
+        {
+            string baseYearStr = _selectedYear.Split('-')[0];
+            filtered = _allProjects.Where(p => p.PROJECTSTARTDATE?.Year.ToString() == baseYearStr).ToList();
+        }
+
+        // Get stats based ONLY on the filtered projects
+        _stats = ProjectService.GetDashboardStats(filtered);
+
+        // Apply the Lakhs-to-Crores conversion on the FILTERED list only
+        _stats.TotalCost = (decimal)filtered.Sum(x =>
+        {
+            if (double.TryParse(x.COST, out var v))
+            {
+                return v / 100.0; // Conversion logic
+            }
+            return 0;
+        });
+
+        // Update charts based on filtered data
+        _vendorSeries = new List<ChartSeries>()
+    {
+        new ChartSeries() { Name = "Cost (INR)", Data = _stats.VendorData }
+    };
+    }
+}

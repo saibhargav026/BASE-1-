@@ -1,0 +1,143 @@
+﻿@rendermode InteractiveServer
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-8">
+    <MudGrid>
+        @* Sidebar: Project Info *@
+        <MudItem xs="12" md="3">
+            <MudPaper Elevation="4" Class="pa-4" Style="height: 100%; border-top: 4px solid #594ae2;">
+                <MudText Typo="Typo.h5" Class="mb-4">Project Info</MudText>
+
+                <MudStack Spacing="2">
+                    <div class="stat-card">
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">BUDGET</MudText>
+                        <MudText Typo="Typo.h6">&#8377;45,000</MudText>
+                    </div>
+                    <MudDivider />
+                    <div class="stat-card">
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">AUDIT STATUS</MudText>
+                        <MudText Typo="Typo.body1" Style="color: green; font-weight: bold;">Compliant</MudText>
+                    </div>
+                    <MudDivider />
+                    <div class="stat-card">
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">MANPOWER</MudText>
+                        <MudText Typo="Typo.h6">14 Members</MudText>
+                    </div>
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+
+        @* Main Content *@
+        <MudItem xs="12" md="9">
+            <MudStack Spacing="4">
+
+                @* Chart Section *@
+                <MudPaper Elevation="4" Class="pa-6">
+                    <MudText Typo="Typo.h6" Align="Align.Center" Class="mb-4">Module Distribution (Click a slice to view details)</MudText>
+
+                    @if (_isRendered)
+                    {
+                        <div class="d-flex justify-center">
+                            <MudChart ChartType="ChartType.Pie"
+                                      InputData="@chartData"
+                                      InputLabels="@chartLabels"
+                                      @bind-SelectedIndex="selectedIndex"
+                                      Width="300px" Height="300px" />
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="d-flex justify-center align-center" style="height:300px">
+                            <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+                        </div>
+                    }
+                </MudPaper>
+
+                @* Table Section *@
+                <MudPaper Elevation="4" Class="pa-4">
+                    <MudText Typo="Typo.h6" Class="mb-2">
+                        @if (selectedIndex >= 0 && selectedIndex < chartLabels.Length)
+                        {
+                            <span>Details for <b>@chartLabels[selectedIndex]</b></span>
+                        }
+                        else
+                        {
+                            <span>Showing All Modules</span>
+                        }
+                    </MudText>
+
+                    <MudTable Items="@FilteredDetails" Hover="true" Dense="true" FixedHeader="true" Elevation="0">
+                        <HeaderContent>
+                            <MudTh>ID</MudTh>
+                            <MudTh>Module Name</MudTh>
+                            <MudTh>Status</MudTh>
+                            
+                        </HeaderContent>
+                        <RowTemplate>
+                            <MudTd DataLabel="ID">@context.Id</MudTd>
+                            <MudTd DataLabel="Module">@context.ModuleName</MudTd>
+                            <MudTd DataLabel="Status">
+                                <MudChip T="string" Size="Size.Small" Color="@GetStatusColor(context.Status)">@context.Status</MudChip>
+                            </MudTd>
+                            <MudTd DataLabel="Lead">@context.Lead</MudTd>
+                        </RowTemplate>
+                    </MudTable>
+                </MudPaper>
+
+            </MudStack>
+        </MudItem>
+    </MudGrid>
+</MudContainer>
+
+@code {
+    private bool _isRendered = false;
+    private int selectedIndex = -1;
+
+    private double[] chartData = { 25, 35, 20, 20 };
+    private string[] chartLabels = { "Development", "Testing", "Design", "DevOps" };
+
+    // Life-cycle: Ensure JS-dependent components (Charts) load only after connection
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _isRendered = true;
+            StateHasChanged();
+        }
+    }
+
+    public class ModuleDetail
+    {
+        public string? Id { get; set; }
+        public string? ModuleName { get; set; }
+        public string? Status { get; set; }
+        public string? Lead { get; set; }
+    }
+
+    private List<ModuleDetail> AllDetails = new()
+    {
+        new ModuleDetail { Id = "M01", ModuleName = "Development", Status = "In Progress" },
+        new ModuleDetail { Id = "M02", ModuleName = "Testing", Status = "Pending"},
+        new ModuleDetail { Id = "M03", ModuleName = "Design", Status = "Completed" },
+        new ModuleDetail { Id = "M04", ModuleName = "DevOps", Status = "In Progress"},
+        new ModuleDetail { Id = "M05", ModuleName = "Development", Status = "Completed" }
+    };
+
+    private IEnumerable<ModuleDetail> FilteredDetails =>
+        (selectedIndex < 0 || selectedIndex >= chartLabels.Length)
+        ? AllDetails
+        : AllDetails.Where(x => x.ModuleName == chartLabels[selectedIndex]);
+
+    private Color GetStatusColor(string? status) => status switch
+    {
+        "Completed" => Color.Success,
+        "In Progress" => Color.Info,
+        "Pending" => Color.Warning,
+        _ => Color.Default
+    };
+}
+
+<style>
+    .stat-card {
+        padding: 8px 0;
+    }
+</style>

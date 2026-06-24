@@ -1,0 +1,96 @@
+﻿@page "/hyperautomation/dashboard"
+@using DIT_DIARY_PORTAL.Interfaces
+@using DIT_DIARY_PORTAL.Models.DTO
+@inject IHyperAutoService HyperAutoService
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    <MudText Typo="Typo.h4" Class="mb-6">Hyperautomation Analytics</MudText>
+
+    @* --- Metric Cards --- *@
+    <MudGrid Class="mb-6">
+        <MudItem xs="12" sm="6">
+            <MudPaper Class="pa-6 rounded-xl" Style="background: #e3f2fd; border-bottom: 6px solid #1976d2;" Elevation="3">
+                <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                    <div>
+                        <MudText Typo="Typo.subtitle1" Class="mud-text-secondary">Automated Processes</MudText>
+                        <MudText Typo="Typo.h2"><b>@_stats.TotalProcesses</b></MudText>
+                    </div>
+                    <MudIcon Icon="@Icons.Material.Filled.AutoMode" Size="Size.Large" Color="Color.Primary" />
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6">
+            <MudPaper Class="pa-6 rounded-xl" Style="background: #e8f5e9; border-bottom: 6px solid #2e7d32;" Elevation="3">
+                <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                    <div>
+                        <MudText Typo="Typo.subtitle1" Class="mud-text-secondary">Manhours Saved (Monthly)</MudText>
+                        <MudText Typo="Typo.h2" Color="Color.Success"><b>@_stats.TotalManhoursSaved.ToString("N0")</b></MudText>
+                    </div>
+                    <MudIcon Icon="@Icons.Material.Filled.Timer" Size="Size.Large" Color="Color.Success" />
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    <MudGrid>
+        @* --- Donut Chart: Solves X-Axis Overlap --- *@
+        <MudItem xs="12" md="5">
+            <MudPaper Class="pa-6 rounded-lg d-flex flex-column align-center" Elevation="3" Style="height: 550px;">
+                <MudText Typo="Typo.h6" Class="mb-8">Process Share by Department</MudText>
+                @if (_stats.DeptWiseData != null && _stats.DeptWiseData.Any())
+                {
+                    <MudChart ChartType="ChartType.Donut"
+                              InputData="@_stats.DeptWiseData"
+                              InputLabels="@_stats.DeptLabels"
+                              Width="300px"
+                              Height="300px"
+                              LegendPosition="Position.Bottom" />
+                }
+                else
+                {
+                    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+                }
+            </MudPaper>
+        </MudItem>
+
+        @* --- Detailed Breakdown List: Best for Long Names --- *@
+        <MudItem xs="12" md="7">
+            <MudPaper Class="pa-6 rounded-lg" Elevation="3" Style="height: 550px; overflow-y: auto;">
+                <MudText Typo="Typo.h6" Class="mb-4">Departmental Workload Breakdown</MudText>
+                <MudSimpleTable Hover="true" Striped="true" Dense="true">
+                    <thead>
+                        <tr>
+                            <th>Department</th>
+                            <th>Count</th>
+                            <th style="width: 40%">Intensity</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (int i = 0; i < _stats.DeptLabels.Length; i++)
+                        {
+                            var label = _stats.DeptLabels[i];
+                            var val = _stats.DeptWiseData[i];
+                            <tr>
+                                <td>@label</td>
+                                <td><b>@val</b></td>
+                                <td>
+                                    <MudProgressLinear Color="Color.Info" Value="@val" Max="@_stats.TotalProcesses" Size="Size.Small" />
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+</MudContainer>
+
+@code {
+    private HyperAutoDashboardStats _stats = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var data = await HyperAutoService.GetAllProcessesAsync();
+        _stats = HyperAutoService.GetDashboardStats(data);
+    }
+}

@@ -1,0 +1,898 @@
+﻿@using DIT_DIARY_PORTAL.Models.Entities
+@using MudBlazor
+@inherits MudComponentBase
+@inject IProjectMasterService ProjectService
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+
+<style>
+	.mud-tab.mud-tab-active {
+		background-color: rgba(var(--mud-palette-primary-rgb), 0.1) !important;
+		color: var(--mud-palette-primary) !important;
+		font-weight: bold;
+		border-bottom: 3px solid var(--mud-palette-primary);
+		border-radius: 4px 4px 0 0;
+	}
+
+	.mud-tab-slider {
+		display: none !important;
+	}
+
+	.static-footer {
+		border-top: 1px solid #e0e0e0;
+		background: white;
+	}
+	/* 4. This ensures ONLY the content area inside the tabs gets a scrollbar, preventing double scrolling */
+	.fixed-dialog-panel {
+		overflow-y: auto;
+		overflow-x: hidden;
+		flex-grow: 1;
+		height: 0; /* CRITICAL: Forces flexbox to respect the parent boundary and scroll instead of stretching */
+	}
+</style>
+
+<MudDialog DisableSidePadding="true" ContentStyle="overflow: hidden;">
+	<DialogContent>
+		@* 1. Outer wrapper with fixed height, flexbox, and NO overflow *@
+		<div style="height: 75vh; display: flex; flex-direction: column; overflow: hidden;">
+
+			@* 2. MudForm stretches to fill the wrapper perfectly *@
+			<MudForm @ref="_form" @bind-IsValid="@_formIsValid" Style="display: flex; flex-direction: column; height: 100%;">
+
+				@* 3. MudTabs uses flex-grow and applies scrolling ONLY to the inner PanelClass *@
+				<MudTabs @bind-ActivePanelIndex="_activeIndex"
+						 Elevation="0"
+						 CenterTabs="true"
+						 ReadOnly="true"
+						 Style="flex-grow: 1; display: flex; flex-direction: column;"
+						 PanelClass="fixed-dialog-panel pa-2">
+
+
+					@* --- TAB 1: GENERAL & OWNERSHIP (ULTRA-COMPACT ENTRY & GRID) --- *@
+					<MudTabPanel Text="Basic Details" Icon="@Icons.Material.Filled.Info">
+						<div class="fixed-panel-scroll">
+							<MudGrid Spacing="1">
+
+								@* --- PROJECT IDENTITY SECTIONS (Part A & B side-by-side) --- *@
+								<MudItem xs="12" md="6">
+									<MudPaper Elevation="1" Class="pa-2" Style="background-color: #f9f9f9; border-left: 3px solid #594ae2; height: 100%;">
+										<MudText Typo="Typo.caption" Color="Color.Primary" Style="font-size: 0.65rem;"><b>IDENTITY - PART A</b></MudText>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label">Project Code *</MudText><MudTextField @bind-Value="Projects.ProjectCode" Variant="Variant.Outlined" Required="true" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label"> Name *</MudText><MudTextField @bind-Value="Projects.ProjectName" Variant="Variant.Outlined" Required="true" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label">Project Brief</MudText><MudTextField @bind-Value="Projects.ProjectBrief" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label"> Description</MudText><MudTextField @bind-Value="Projects.ProjectDesc" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label"> Needs</MudText><MudTextField @bind-Value="Projects.ProjectNeed" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+									</MudPaper>
+								</MudItem>
+
+								<MudItem xs="12" md="6">
+									<MudPaper Elevation="1" Class="pa-2" Style="background-color: #f9f9f9; border-left: 3px solid #594ae2; height: 100%;">
+										<MudText Typo="Typo.caption" Color="Color.Primary" Style="font-size: 0.65rem;"><b>IDENTITY - PART B</b></MudText>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label">Benefits Bank *</MudText><MudTextField @bind-Value="Projects.ProjectBenefitsBank" Variant="Variant.Outlined" Required="true" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+
+										<div class="ultra-compact-row">
+											<MudText Class="ultra-compact-label">Type</MudText>
+											<MudSelect T="string" @bind-Value="Projects.ProjectType" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Class="ultra-compact-input">
+												<MudSelectItem Value="@("")"></MudSelectItem> <MudSelectItem Value="@("Y")">TECH PROJECT</MudSelectItem>
+												<MudSelectItem Value="@("N")">BIZ PROJECT</MudSelectItem>
+											</MudSelect>
+										</div>
+
+										<div class="ultra-compact-row">
+											<MudText Class="ultra-compact-label">Category</MudText>
+											<MudSelect T="string" @bind-Value="Projects.ProjectCategory" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Class="ultra-compact-input">
+												<MudSelectItem Value="@("")"></MudSelectItem> <MudSelectItem Value="@("Y")">Non-IT PROJECT</MudSelectItem>
+												<MudSelectItem Value="@("N")">IT PROJECT</MudSelectItem>
+											</MudSelect>
+										</div>
+
+										<div class="ultra-compact-row">
+											<MudText Class="ultra-compact-label">Nature</MudText>
+											<MudTextField @bind-Value="Projects.ProjectNature" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</div>
+
+
+									</MudPaper>
+								</MudItem>
+
+								@* --- OWNERSHIP SECTIONS (3 Parts Side-by-Side) --- *@
+
+								<MudItem xs="12" md="4">
+									<MudPaper Elevation="1" Class="pa-2" Style="background-color: #f0f4ff; border-left: 3px solid #2196f3; height: 100%;">
+										<MudText Typo="Typo.caption" Color="Color.Primary" Style="font-size: 0.75rem;"><b>BUSINESS OWNERSHIP</b></MudText>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label">Department *</MudText><MudTextField @bind-Value="Projects.BUSINESS_OWNER_DEPT_NAME" Variant="Variant.Outlined" Required="true" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label">Section</MudText><MudTextField @bind-Value="Projects.BUSINESS_OWNER_SEC_NAME" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label">Owner Name *</MudText><MudTextField @bind-Value="Projects.BUSINESS_OWNER_NAME" Variant="Variant.Outlined" Required="true" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label">Designation</MudText><MudTextField @bind-Value="Projects.BUSINESS_OWNER_DESIG" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label">IP Number</MudText><MudTextField @bind-Value="Projects.BUSINESS_OWNER_IP_NO" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label">Mobile</MudText><MudTextField @bind-Value="Projects.BUSINESS_OWNER_MOBILE" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label">Email</MudText><MudTextField @bind-Value="Projects.BUSINESS_OWNER_EMAIL" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+										@* --- SIMPLE TOGGLE PLACED HERE --- *@
+										<div class="mt-2 pt-1 d-flex align-center" style="border-top: 1px dotted #ccc;">
+											<MudText Class="ultra-compact-label" Style="width: 50%;">Is Business and IT Same?</MudText>
+											<MudRadioGroup T="string" Value="@Projects.IS_IT_BUSINESS_SAME" ValueChanged="OnItAndBusinessSameChanged" Class="d-flex align-center mt-0">
+												<MudRadio T="string" Value="@("Y")" Size="Size.Small" Dense="true" Color="Color.Primary"><span style="font-size: 0.7rem;">Yes</span></MudRadio>
+												<MudRadio T="string" Value="@("N")" Size="Size.Small" Dense="true" Color="Color.Primary"><span style="font-size: 0.7rem;">No</span></MudRadio>
+											</MudRadioGroup>
+										</div>
+
+									</MudPaper>
+								</MudItem>
+
+
+								<MudItem xs="12" md="4">
+									<MudPaper Elevation="1" Class="pa-2" Style="background-color: #f0f4ff; border-left: 3px solid #2196f3; height: 100%;">
+										<MudText Typo="Typo.caption" Color="Color.Primary" Style="font-size: 0.75rem;"><b>IT OWNERSHIP</b></MudText>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label">IT Department *</MudText><MudTextField @bind-Value="Projects.IT_OWNER_DEPT_NAME" Variant="Variant.Outlined" Required="true" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label">IT Section *</MudText><MudTextField @bind-Value="Projects.IT_OWNER_SEC_NAME" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label">IT Owner *</MudText><MudTextField @bind-Value="Projects.IT_OWNER_NAME" Variant="Variant.Outlined" Required="true" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label">IT Designation</MudText><MudTextField @bind-Value="Projects.IT_OWNER_DESIG" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label">IT IP No</MudText><MudTextField @bind-Value="Projects.IT_OWNER_IP_NO" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label">IT Mobile</MudText><MudTextField @bind-Value="Projects.IT_OWNER_MOBILE" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label">IT Email</MudText><MudTextField @bind-Value="Projects.IT_OWNER_EMAIL" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+									</MudPaper>
+								</MudItem>
+
+
+								<MudItem xs="12" md="4">
+									<MudPaper Elevation="1" Class="pa-2" Style="background-color: #f0f4ff; border-left: 3px solid #2196f3; height: 100%;">
+										<MudText Typo="Typo.caption" Color="Color.Primary" Style="font-size: 0.75rem;"><b>SUPPORTING OWNER</b></MudText>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label">Department</MudText><MudTextField @bind-Value="Projects.SupportingOwnerDeptName" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label">Section</MudText><MudTextField @bind-Value="Projects.SupportingOwnerSecName" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label">Owner Name</MudText><MudTextField @bind-Value="Projects.SupportingOwnerName" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label">Designation</MudText><MudTextField @bind-Value="Projects.SupportingOwnerDesig" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label">IP No</MudText><MudTextField @bind-Value="Projects.SupportingOwnerIpNo" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label">Mobile</MudText><MudTextField @bind-Value="Projects.SupportingOwnerMobile" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+										<div class="ultra-compact-row"><MudText Class="ultra-compact-label">Email</MudText><MudTextField @bind-Value="Projects.SupportingOwnerEmail" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+									</MudPaper>
+								</MudItem>
+
+
+
+
+								@* --- ADMIN APPROVAL DETAILS --- *@
+								<MudItem xs="12">
+									<MudPaper Elevation="1" Class="pa-2" Style="border-left: 6px solid #ff9800; background-color: #fffcf5;">
+										<MudText Typo="Typo.caption" Color="Color.Primary" Style="font-size: 0.65rem;" Class="mb-1 d-block"><b>ADMIN APPROVAL DETAILS</b></MudText>
+
+										<MudGrid Spacing="1">
+											<MudItem xs="6">
+												<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Authority</MudText>
+												<MudTextField @bind-Value="Projects.AdminApprovalAuthority" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+											</MudItem>
+
+											<MudItem xs="6">
+												<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Approval Date</MudText>
+												<MudDatePicker @bind-Date="Projects.AdminApprovalDate" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" />
+											</MudItem>
+										</MudGrid>
+
+									</MudPaper>
+								</MudItem>
+
+
+								@* --- TIMELINE DETAILS --- *@
+								<MudItem xs="12">
+									<MudPaper Elevation="1" Class="pa-2" Style="border-left: 6px solid #4caf50; background-color: #fafffa;">
+										<MudText Typo="Typo.caption" Color="Color.Primary" Style="font-size: 0.75rem;" Class="mb-1 d-block"><b>TIMELINE DETAILS</b></MudText>
+
+										<MudGrid Spacing="1">
+											@* --- ROW 1 (3 Fields) --- *@
+											<MudItem xs="4">
+												<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Planned Start</MudText>
+												<MudDatePicker @bind-Date="Projects.ProjectStartDate" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" />
+											</MudItem>
+
+											<MudItem xs="4">
+												<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Planned End</MudText>
+												<MudDatePicker @bind-Date="Projects.ProjectEndDate" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" />
+											</MudItem>
+
+											<MudItem xs="4">
+												<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Baseline</MudText>
+												<MudDatePicker @bind-Date="Projects.BaselineTimeline" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" />
+											</MudItem>
+
+											@* --- ROW 2 (3 Fields) --- *@
+											<MudItem xs="4">
+												<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Actual Start</MudText>
+												<MudDatePicker @bind-Date="Projects.ActualStartDate" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" />
+											</MudItem>
+
+											<MudItem xs="4">
+												<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Actual End</MudText>
+												<MudDatePicker @bind-Date="Projects.ActualEndDate" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" />
+											</MudItem>
+
+											<MudItem xs="4">
+												<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Revised</MudText>
+												<MudDatePicker @bind-Date="Projects.RevisedTimeline" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" />
+											</MudItem>
+										</MudGrid>
+
+									</MudPaper>
+								</MudItem>
+
+
+								@* --- PRESENT STATE --- *@
+								<MudItem xs="12">
+									<MudPaper Elevation="1" Class="pa-2" Style="border-left: 6px solid #f44336; background-color: #fffafa;">
+										<MudText Typo="Typo.caption" Color="Color.Primary" Style="font-size: 0.75rem;" Class="mb-1 d-block"><b>PRESENT STATE</b></MudText>
+
+										<MudGrid Spacing="1">
+											@* --- ROW 1 (3 Fields) --- *@
+											<MudItem xs="4">
+												<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Phase</MudText>
+												<MudTextField @bind-Value="Projects.CurrentPhase" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+											</MudItem>
+
+											<MudItem xs="4">
+												<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Completion %</MudText>
+												<MudNumericField @bind-Value="Projects.CompletePerc" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" Min="0" Max="100" />
+											</MudItem>
+
+											<MudItem xs="4">
+												<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Overall Status</MudText>
+												<MudTextField @bind-Value="Projects.OverallStatus" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+											</MudItem>
+
+											@* --- ROW 2 (2 Fields) --- *@
+											<MudItem xs="4">
+												<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Last Review Date</MudText>
+												<MudDatePicker @bind-Date="Projects.LastReviewDate" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" />
+											</MudItem>
+
+											<MudItem xs="8">
+												<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Remarks</MudText>
+												<MudTextField @bind-Value="Projects.Remarks" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+											</MudItem>
+										</MudGrid>
+
+									</MudPaper>
+								</MudItem>
+
+							</MudGrid>
+						</div>
+					</MudTabPanel>
+
+					<style>
+						/* Fixed dialog panel prevents window resizing */
+						.fixed-panel-scroll {
+							height: 65vh !important;
+							overflow-y: auto !important;
+							overflow-x: hidden !important;
+							padding: 4px !important;
+						}
+
+						/* Ultra-compact horizontal logic */
+						.ultra-compact-row {
+							display: flex;
+							align-items: center;
+							margin-bottom: 2px;
+						}
+
+						.ultra-compact-label {
+							width: 35%;
+							font-size: 0.7rem !important;
+							color: #424242;
+							font-weight: 600;
+							white-space: nowrap;
+							padding-right: 4px;
+						}
+
+						/* 24px height density */
+						.ultra-compact-input .mud-input-root {
+							font-size: 0.7rem !important;
+							height: 24px !important;
+							padding: 0px !important;
+						}
+
+						.ultra-compact-input .mud-input-outlined-border {
+							padding: 0px 4px !important;
+						}
+
+						/* Grid Display Styles */
+						.grid-header {
+							font-size: 0.7rem !important;
+							padding: 4px !important;
+							font-weight: bold;
+						}
+
+						.grid-data {
+							font-size: 0.72rem !important;
+							padding: 4px !important;
+						}
+					</style>
+
+					@* --- TAB 2: PROCUREMENT & FINANCIALS (ULTRA-COMPACT ENTRY) --- *@
+					<MudTabPanel Text="Procurement & Financials" Icon="@Icons.Material.Filled.ShoppingCart">
+						<MudGrid Spacing="1" Class="mt-2">
+
+							@* --- RFP DETAILS (Part A & B side-by-side) --- *@
+							<MudItem xs="12" md="6">
+								<MudPaper Elevation="1" Class="pa-2" Style="background-color: #f9f9f9; border-left: 3px solid #594ae2; height: 100%;">
+									<MudText Typo="Typo.caption" Color="Color.Primary" Style="font-size: 0.65rem;"><b>RFP DETAILS - PART A</b></MudText>
+
+									<div class="ultra-compact-row"><MudText Class="ultra-compact-label">Procure Type</MudText><MudTextField @bind-Value="Projects.ProjectProcureType" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+									<div class="ultra-compact-row"><MudText Class="ultra-compact-label">RFP Name</MudText><MudTextField @bind-Value="Projects.RfpName" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+									<div class="ultra-compact-row"><MudText Class="ultra-compact-label">Ref No.</MudText><MudTextField @bind-Value="Projects.RfpRefNo" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+									<div class="ultra-compact-row"><MudText Class="ultra-compact-label">App. Date</MudText><MudDatePicker @bind-Date="Projects.RfpApprovedDate" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" /></div>
+									<div class="ultra-compact-row"><MudText Class="ultra-compact-label">Publish Date</MudText><MudDatePicker @bind-Date="Projects.RfpPublishDate" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" /></div>
+								</MudPaper>
+							</MudItem>
+
+							<MudItem xs="12" md="6">
+								<MudPaper Elevation="1" Class="pa-2" Style="background-color: #f9f9f9; border-left: 3px solid #594ae2; height: 100%;">
+									<MudText Typo="Typo.caption" Color="Color.Primary" Style="font-size: 0.65rem;"><b>RFP DETAILS - PART B</b></MudText>
+
+									<div class="ultra-compact-row"><MudText Class="ultra-compact-label">Pre-Bid Date</MudText><MudDatePicker @bind-Date="Projects.PreBidMeetingDate" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" /></div>
+									<div class="ultra-compact-row"><MudText Class="ultra-compact-label">Sub. Date</MudText><MudDatePicker @bind-Date="Projects.RfpSubmissionDate" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" /></div>
+									<div class="ultra-compact-row"><MudText Class="ultra-compact-label">Comp. Date</MudText><MudDatePicker @bind-Date="Projects.RfpCompletionDate" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" /></div>
+									<div class="ultra-compact-row"><MudText Class="ultra-compact-label">Status</MudText><MudTextField @bind-Value="Projects.RfpStatus" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" /></div>
+								</MudPaper>
+							</MudItem>
+
+
+							@* --- FINANCIAL DETAILS (4 Fields in 1 Row) --- *@
+							<MudItem xs="12">
+								<MudPaper Elevation="1" Class="pa-2" Style="border-left: 6px solid #2196f3; background-color: #f0f4ff;">
+									<MudText Typo="Typo.caption" Color="Color.Primary" Style="font-size: 0.65rem;" Class="mb-1 d-block"><b>FINANCIAL DETAILS</b></MudText>
+
+									<MudGrid Spacing="1">
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Authority</MudText>
+											<MudTextField @bind-Value="Projects.FinApprovalAuthority" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">App. Date</MudText>
+											<MudDatePicker @bind-Date="Projects.FinApprovalDate" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" />
+										</MudItem>
+
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Additional App.</MudText>
+											<MudSelect T="string" @bind-Value="Projects.IsAdditionalAppvalAvailable" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Class="ultra-compact-input">
+												<MudSelectItem Value="@("")"></MudSelectItem>
+												<MudSelectItem Value="@("Y")">Yes</MudSelectItem>
+												<MudSelectItem Value="@("N")">No</MudSelectItem>
+											</MudSelect>
+										</MudItem>
+
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Est. Cost</MudText>
+											<MudNumericField @bind-Value="Projects.EstimatedCostProject" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" Min="0" HideSpinButtons="true" />
+										</MudItem>
+									</MudGrid>
+								</MudPaper>
+							</MudItem>
+
+							@* --- PO DETAILS (4 Fields in 1 Row) --- *@
+							<MudItem xs="12">
+								<MudPaper Elevation="1" Class="pa-2" Style="border-left: 6px solid #ff9800; background-color: #fff9f0;">
+									<MudText Typo="Typo.caption" Color="Color.Primary" Style="font-size: 0.65rem;" Class="mb-1 d-block"><b>PO DETAILS</b></MudText>
+
+									<MudGrid Spacing="1">
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">PO Issued</MudText>
+											<MudSelect T="string" @bind-Value="Projects.IsPoIssued" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Class="ultra-compact-input">
+												<MudSelectItem Value="@("")"></MudSelectItem>
+												<MudSelectItem Value="@("Y")">Yes</MudSelectItem>
+												<MudSelectItem Value="@("N")">No</MudSelectItem>
+											</MudSelect>
+										</MudItem>
+
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">PO Date</MudText>
+											<MudDatePicker @bind-Date="Projects.PoDate" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" />
+										</MudItem>
+
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Add. PO Issued</MudText>
+											<MudSelect T="string" @bind-Value="Projects.IsAdditionalPoIssued" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Class="ultra-compact-input">
+												<MudSelectItem Value="@("")"></MudSelectItem>
+												<MudSelectItem Value="@("Y")">Yes</MudSelectItem>
+												<MudSelectItem Value="@("N")">No</MudSelectItem>
+											</MudSelect>
+										</MudItem>
+
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Acceptance Date</MudText>
+											<MudDatePicker @bind-Date="Projects.PoAcceptanceDate" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" />
+										</MudItem>
+									</MudGrid>
+								</MudPaper>
+							</MudItem>
+
+						</MudGrid>
+					</MudTabPanel>
+
+					@* --- TAB 3: SERVICE PROVIDER (ULTRA-COMPACT ENTRY) --- *@
+					<MudTabPanel Text="Vendor Details" Icon="@Icons.Material.Filled.Business">
+						<MudGrid Spacing="1" Class="mt-2">
+
+							@* --- SECTION 1: SERVICE PROVIDER DETAILS --- *@
+							<MudItem xs="12" Class="mb-2">
+								<MudPaper Elevation="1" Class="pa-2" Style="border-left: 6px solid #594ae2; background-color: #f9f9f9;">
+									<MudText Typo="Typo.caption" Color="Color.Primary" Style="font-size: 0.75rem;" Class="mb-1 d-block"><b>SERVICE PROVIDER DETAILS</b></MudText>
+
+									<MudGrid Spacing="1">
+										@* Row 1: Basic Info (3 in a row) *@
+										<MudItem xs="4">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">SP Name</MudText>
+											<MudTextField @bind-Value="Projects.SpName" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+										<MudItem xs="4">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">SP Type</MudText>
+											<MudTextField @bind-Value="Projects.SpType" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+										<MudItem xs="4">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Address</MudText>
+											<MudTextField @bind-Value="Projects.SpAddress" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+
+										@* Row 2: Statutory (4 in a row) *@
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">PAN No</MudText>
+											<MudTextField @bind-Value="Projects.PanNo" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">GST/TIN No</MudText>
+											<MudTextField @bind-Value="Projects.TinGstNo" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">CIN No</MudText>
+											<MudTextField @bind-Value="Projects.CinNo" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">DIN No</MudText>
+											<MudTextField @bind-Value="Projects.DinNo" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+									</MudGrid>
+								</MudPaper>
+							</MudItem>
+
+							@* --- SECTION 2: CONTACT PERSONNEL --- *@
+							<MudItem xs="12" Class="mb-2">
+								<MudPaper Elevation="1" Class="pa-2" Style="border-left: 6px solid #2196f3; background-color: #f0f4ff;">
+									<MudText Typo="Typo.caption" Color="Color.Primary" Style="font-size: 0.75rem;" Class="mb-1 d-block"><b>CONTACT PERSONNEL</b></MudText>
+
+									<MudGrid Spacing="1">
+										@* Row 1: PM Details (4 in a row) *@
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">PM Name</MudText>
+											<MudTextField @bind-Value="Projects.SpPmName" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">PM Designation</MudText>
+											<MudTextField @bind-Value="Projects.SpPmDesig" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">PM Mobile</MudText>
+											<MudTextField @bind-Value="Projects.SpPmMobile" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">PM Email</MudText>
+											<MudTextField @bind-Value="Projects.SpPmEmail" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+
+										@* Row 2: SPOC Details (4 in a row) *@
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">SPOC Name</MudText>
+											<MudTextField @bind-Value="Projects.SpSpocName" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">SPOC Designation</MudText>
+											<MudTextField @bind-Value="Projects.SpSpocDesig" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">SPOC Mobile</MudText>
+											<MudTextField @bind-Value="Projects.SpSpocMobile" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">SPOC Email</MudText>
+											<MudTextField @bind-Value="Projects.SpSpocEmail" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+									</MudGrid>
+								</MudPaper>
+							</MudItem>
+
+							@* --- SECTION 3: SLA & COMPLIANCE --- *@
+							<MudItem xs="12" Class="mb-2">
+								<MudPaper Elevation="1" Class="pa-2" Style="border-left: 6px solid #ff9800; background-color: #fff9f0;">
+									<MudText Typo="Typo.caption" Color="Color.Primary" Style="font-size: 0.75rem;" Class="mb-1 d-block"><b>SLA & COMPLIANCE</b></MudText>
+
+									<MudGrid Spacing="1">
+										@* Row 1: SLA Execution, Effective From, Upto (3 in a row) *@
+										<MudItem xs="4">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">SLA Execution Date</MudText>
+											<MudDatePicker @bind-Date="Projects.SlaExecutionDate" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" />
+										</MudItem>
+										<MudItem xs="4">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Effective From</MudText>
+											<MudDatePicker @bind-Date="Projects.SlaEffectiveFrom" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" />
+										</MudItem>
+										<MudItem xs="4">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Effective Upto</MudText>
+											<MudDatePicker @bind-Date="Projects.SlaEffectiveUpto" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" />
+										</MudItem>
+
+										@* Row 2: Renewal, Onboarding, Agreement (3 in a row) *@
+										<MudItem xs="4">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Renewal Date</MudText>
+											<MudDatePicker @bind-Date="Projects.SlaRenewalDate" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" />
+										</MudItem>
+										<MudItem xs="4">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Onboarding Date</MudText>
+											<MudDatePicker @bind-Date="Projects.SpOnboardingDate" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" />
+										</MudItem>
+										<MudItem xs="4">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Agreement Date</MudText>
+											<MudDatePicker @bind-Date="Projects.SpAgreementDate" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" />
+										</MudItem>
+
+										@* Row 3: Legal Vetting *@
+										<MudItem xs="4">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Legal Vetting</MudText>
+											<MudSelect T="string" @bind-Value="Projects.SlaLegalVetting" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Class="ultra-compact-input">
+												<MudSelectItem Value="@("")"></MudSelectItem>
+												<MudSelectItem Value="@("Y")">Yes</MudSelectItem>
+												<MudSelectItem Value="@("N")">No</MudSelectItem>
+											</MudSelect>
+										</MudItem>
+									</MudGrid>
+								</MudPaper>
+							</MudItem>
+
+						</MudGrid>
+					</MudTabPanel>
+
+					@* --- TAB 4: MILESTONES (ULTRA-COMPACT ENTRY WITH SMART VALIDATION) --- *@
+					<MudTabPanel Text="Milestones" Icon="@Icons.Material.Filled.Flag">
+						<MudGrid Spacing="1" Class="mt-2">
+
+							@* --- ENTRY FORM SECTION --- *@
+							<MudItem xs="12">
+								<MudPaper Elevation="1" Class="pa-2" Style="border-left: 6px solid #594ae2; background-color: #f9f9f9;">
+									<MudText Typo="Typo.caption" Color="Color.Primary" Style="font-size: 0.75rem;" Class="mb-1 d-block">
+										<b>NEW MILESTONE ENTRY</b> (Fill all fields ONLY if you wish to add a new milestone)
+									</MudText>
+
+									<MudGrid Spacing="1">
+										@* ROW 1: Identity & Owner *@
+										<MudItem xs="5">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Milestone Name</MudText>
+											<MudTextField @bind-Value="Milestone.MilestoneName" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+										<MudItem xs="4">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Owner Name</MudText>
+											<MudTextField @bind-Value="Milestone.OwnerName" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Status</MudText>
+											<MudSelect T="string" @bind-Value="Milestone.Status" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Class="ultra-compact-input">
+												@* --- THE DISABLED DEFAULT OPTION --- *@
+												<MudSelectItem Value="@("")" Disabled="true">-- Select --</MudSelectItem>
+												<MudSelectItem Value="@("Pending")">Pending</MudSelectItem>
+												<MudSelectItem Value="@("In Progress")">In Progress</MudSelectItem>
+												<MudSelectItem Value="@("Completed")">Completed</MudSelectItem>
+											</MudSelect>
+										</MudItem>
+
+										@* ROW 2: Timelines *@
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Planned Date</MudText>
+											<MudDatePicker @bind-Date="Milestone.PlannedDate" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" />
+										</MudItem>
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Baseline Date</MudText>
+											<MudDatePicker @bind-Date="Milestone.BaselineDate" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" />
+										</MudItem>
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Revised Date</MudText>
+											<MudDatePicker @bind-Date="Milestone.RevisedDate" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" />
+										</MudItem>
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Actual Date</MudText>
+											<MudDatePicker @bind-Date="Milestone.ActualDate" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" />
+										</MudItem>
+
+										@* ROW 3: Status & Compliance *@
+										<MudItem xs="4">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">SLA Met?</MudText>
+											<MudSelect T="string" @bind-Value="Milestone.IsSlaMet" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Class="ultra-compact-input">
+												<MudSelectItem Value="@("")" Disabled="true">-- Select --</MudSelectItem>
+												<MudSelectItem Value="@("Y")">Yes</MudSelectItem>
+												<MudSelectItem Value="@("N")">No</MudSelectItem>
+											</MudSelect>
+										</MudItem>
+										<MudItem xs="4">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Penalty Applicable?</MudText>
+											<MudSelect T="string" @bind-Value="Milestone.IsPenaltyApplicable" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Class="ultra-compact-input">
+												<MudSelectItem Value="@("")" Disabled="true">-- Select --</MudSelectItem>
+												<MudSelectItem Value="@("Y")">Yes</MudSelectItem>
+												<MudSelectItem Value="@("N")">No</MudSelectItem>
+											</MudSelect>
+										</MudItem>
+										<MudItem xs="4">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Description</MudText>
+											<MudTextField @bind-Value="Milestone.MilestoneDescription" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+
+										@* Action Buttons *@
+										<MudItem xs="12" Class="d-flex justify-end mt-1 gap-2">
+											<MudButton Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small" OnClick="ResetMilestoneForm" StartIcon="@Icons.Material.Filled.Refresh">
+												Reset
+											</MudButton>
+											<MudButton Variant="Variant.Filled" Color="@(_editingMilestone == null ? Color.Primary : Color.Info)" Size="Size.Small" OnClick="AddMilestoneToList" StartIcon="@Icons.Material.Filled.Add">
+												@(_editingMilestone == null ? "Add to List" : "Update Item")
+											</MudButton>
+										</MudItem>
+									</MudGrid>
+								</MudPaper>
+							</MudItem>
+
+							@* --- MILESTONE LIST GRID --- *@
+							<MudItem xs="12" Class="mt-2">
+								<MudText Typo="Typo.caption" Color="Color.Primary"><b>MILESTONES TO BE SAVED (@MilestoneList.Count)</b></MudText>
+								<MudTable Items="@MilestoneList" Dense="true" Hover="true" Bordered="true" Elevation="0" Class="mt-1" HorizontalScrollbar="true">
+									<HeaderContent>
+										<MudTh Class="grid-header">Name</MudTh>
+										<MudTh Class="grid-header">Owner</MudTh>
+										<MudTh Class="grid-header">Planned</MudTh>
+										<MudTh Class="grid-header">Baseline</MudTh>
+										<MudTh Class="grid-header">Revised</MudTh>
+										<MudTh Class="grid-header">Actual</MudTh>
+										<MudTh Class="grid-header">SLA</MudTh>
+										<MudTh Class="grid-header">Penalty</MudTh>
+										<MudTh Class="grid-header">Status</MudTh>
+										<MudTh Class="grid-header">Description</MudTh>
+										<MudTh Class="grid-header" Style="width:80px">Action</MudTh>
+									</HeaderContent>
+									<RowTemplate>
+										<MudTd Class="grid-data">@context.MilestoneName</MudTd>
+										<MudTd Class="grid-data">@(context.OwnerName ?? "-")</MudTd>
+										<MudTd Class="grid-data">@context.PlannedDate?.ToString("dd-MMM-yyyy")</MudTd>
+										<MudTd Class="grid-data">@context.BaselineDate?.ToString("dd-MMM-yyyy")</MudTd>
+										<MudTd Class="grid-data">@(context.RevisedDate?.ToString("dd-MMM-yyyy") ?? "-")</MudTd>
+										<MudTd Class="grid-data">@(context.ActualDate?.ToString("dd-MMM-yyyy") ?? "-")</MudTd>
+										<MudTd Class="grid-data">
+											<MudText Color="@(context.IsSlaMet == "Y" ? Color.Success : Color.Error)" Style="font-size:0.7rem; font-weight:bold;">
+												@(context.IsSlaMet == "Y" ? "YES" : "NO")
+											</MudText>
+										</MudTd>
+										<MudTd Class="grid-data">
+											<MudText Color="@(context.IsPenaltyApplicable == "Y" ? Color.Error : Color.Default)" Style="font-size:0.7rem;">
+												@(context.IsPenaltyApplicable == "Y" ? "YES" : "NO")
+											</MudText>
+										</MudTd>
+										<MudTd Class="grid-data">
+											<MudChip T="string" Size="Size.Small" Color="@GetStatusColor(context.Status)" Style="font-size:0.65rem; height:18px;">
+												@(context.Status ?? "Pending")
+											</MudChip>
+										</MudTd>
+										<MudTd Class="grid-data">@context.MilestoneDescription</MudTd>
+										<MudTd>
+											<div class="d-flex">
+												<MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Primary" Size="Size.Small" OnClick="@(() => LoadMilestoneForEdit(context))" Class="pa-1" />
+												<MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => RemoveMilestoneFromList(context))" Class="pa-1" />
+											</div>
+										</MudTd>
+									</RowTemplate>
+								</MudTable>
+							</MudItem>
+						</MudGrid>
+					</MudTabPanel>
+
+
+					@* --- TAB 5: ISSUES (ULTRA-COMPACT ENTRY WITH SMART VALIDATION & RESET) --- *@
+					<MudTabPanel Text="Risk" Icon="@Icons.Material.Filled.ReportProblem">
+						<MudGrid Spacing="1" Class="mt-2">
+
+							@* --- ISSUE ENTRY FORM --- *@
+							<MudItem xs="12">
+								<MudPaper Elevation="1" Class="pa-2" Style="border-left: 6px solid #f44336; background-color: #fffafa;">
+									<MudText Typo="Typo.caption" Color="Color.Error" Style="font-size: 0.75rem;" Class="mb-1 d-block">
+										<b>NEW ISSUE ENTRY</b> (All fields required only when adding to list)
+									</MudText>
+
+									<MudGrid Spacing="1">
+										@* Row 1: Owner, Status & Impact *@
+										<MudItem xs="4">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Owner Name</MudText>
+											<MudTextField @bind-Value="ProjectIssue.OwnerName" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+										<MudItem xs="4">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Status</MudText>
+											<MudSelect T="string" @bind-Value="ProjectIssue.Status" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Class="ultra-compact-input">
+												<MudSelectItem Value="@("")" Disabled="true">-- Select --</MudSelectItem>
+												<MudSelectItem Value="@("Open")">Open</MudSelectItem>
+												<MudSelectItem Value="@("In Progress")">In Progress</MudSelectItem>
+												<MudSelectItem Value="@("Resolved")">Resolved</MudSelectItem>
+												<MudSelectItem Value="@("Closed")">Closed</MudSelectItem>
+											</MudSelect>
+										</MudItem>
+										<MudItem xs="4">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Impact</MudText>
+											<MudTextField @bind-Value="ProjectIssue.Impact" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+
+										@* Row 2: Full-Width Description *@
+										<MudItem xs="12">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Issue Description</MudText>
+											<MudTextField @bind-Value="ProjectIssue.IssueDescription" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+
+										@* Row 3: Root Cause & Resolution *@
+										<MudItem xs="6">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Root Cause</MudText>
+											<MudTextField @bind-Value="ProjectIssue.RootCause" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+										<MudItem xs="6">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Resolution Summary</MudText>
+											<MudTextField @bind-Value="ProjectIssue.ResolutionSummary" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+
+										@* Row 4: Dates *@
+										<MudItem xs="4">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Date Raised</MudText>
+											<MudDatePicker @bind-Date="ProjectIssue.DateRaised" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" />
+										</MudItem>
+
+										@* Action Buttons *@
+										<MudItem xs="12" Class="d-flex justify-end mt-1 gap-2">
+											<MudButton Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small" OnClick="ResetIssueForm" StartIcon="@Icons.Material.Filled.Refresh">
+												Reset
+											</MudButton>
+											<MudButton Variant="Variant.Filled" Color="@(_editingIssue == null ? Color.Error : Color.Info)" Size="Size.Small" OnClick="AddIssueToList" StartIcon="@Icons.Material.Filled.Add">
+												@(_editingIssue == null ? "Add to List" : "Update Item")
+											</MudButton>
+										</MudItem>
+									</MudGrid>
+								</MudPaper>
+							</MudItem>
+
+							@* --- ISSUE LIST GRID --- *@
+							<MudItem xs="12" Class="mt-2">
+								<MudText Typo="Typo.caption" Color="Color.Primary"><b>ISSUES TO BE SAVED (@IssueList.Count)</b></MudText>
+								<MudTable Items="@IssueList" Dense="true" Hover="true" Bordered="true" Elevation="0" Class="mt-1" HorizontalScrollbar="true">
+									<HeaderContent>
+										<MudTh Class="grid-header">Code</MudTh>
+										<MudTh Class="grid-header">Owner</MudTh>
+										<MudTh Class="grid-header">Status</MudTh>
+										<MudTh Class="grid-header">Description</MudTh>
+										<MudTh Class="grid-header">Impact</MudTh>
+										<MudTh Class="grid-header">Root Cause</MudTh>
+										<MudTh Class="grid-header">Resolution Summary</MudTh>
+										<MudTh Class="grid-header">Raised</MudTh>
+										<MudTh Class="grid-header">Target</MudTh>
+										<MudTh Class="grid-header">Actual</MudTh>
+										<MudTh Class="grid-header" Style="width:80px">Action</MudTh>
+									</HeaderContent>
+									<RowTemplate>
+										<MudTd Class="grid-data"><b>@context.IssueCode</b></MudTd>
+										<MudTd Class="grid-data">@(context.OwnerName ?? "-")</MudTd>
+										<MudTd Class="grid-data">
+											<MudChip T="string" Size="Size.Small" Color="@GetStatusColor(context.Status)" Style="font-size:0.65rem; height:18px;">
+												@(context.Status ?? "Open")
+											</MudChip>
+										</MudTd>
+										<MudTd Class="grid-data" Style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">@context.IssueDescription</MudTd>
+										<MudTd Class="grid-data">@context.Impact</MudTd>
+										<MudTd Class="grid-data">@context.RootCause</MudTd>
+										<MudTd Class="grid-data" Style="max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">@context.ResolutionSummary</MudTd>
+										<MudTd Class="grid-data">@context.DateRaised?.ToString("dd-MMM-yyyy")</MudTd>
+										<MudTd Class="grid-data">@context.TargetResolutionDate?.ToString("dd-MMM-yyyy")</MudTd>
+										<MudTd Class="grid-data">@(context.ActualResolutionDate?.ToString("dd-MMM-yyyy") ?? "-")</MudTd>
+										<MudTd>
+											<div class="d-flex">
+												<MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Primary" Size="Size.Small" OnClick="@(() => LoadIssueForEdit(context))" Class="pa-1" />
+												<MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small" OnClick="@(() => RemoveIssueFromList(context))" Class="pa-1" />
+											</div>
+										</MudTd>
+									</RowTemplate>
+								</MudTable>
+							</MudItem>
+						</MudGrid>
+					</MudTabPanel>
+
+
+					@* --- TAB 6: RESOURCES (ULTRA-COMPACT ENTRY WITH SMART VALIDATION & RESET) --- *@
+					<MudTabPanel Text="Resources" Icon="@Icons.Material.Filled.People">
+						<MudGrid Spacing="1" Class="mt-2">
+
+							@* --- ENTRY FORM SECTION --- *@
+							<MudItem xs="12">
+								<MudPaper Elevation="1" Class="pa-2" Style="border-left: 6px solid #2196f3; background-color: #f0f4ff;">
+									<MudText Typo="Typo.caption" Color="Color.Primary" Style="font-size: 0.75rem;" Class="mb-1 d-block">
+										<b>NEW RESOURCE ENTRY</b> (All fields mandatory only when adding to list)
+									</MudText>
+
+									<MudGrid Spacing="1">
+										@* ROW 1: Name, Designation & Role *@
+										<MudItem xs="4">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Resource Name</MudText>
+											<MudTextField @bind-Value="ProjectResource.ResourceName" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+										<MudItem xs="4">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Designation</MudText>
+											<MudTextField @bind-Value="ProjectResource.ResourceDesig" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+										<MudItem xs="4">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Resource Role</MudText>
+											<MudTextField @bind-Value="ProjectResource.ResourceRole" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+
+										@* ROW 2: Skillset, Type & Remark (As Requested) *@
+										<MudItem xs="4">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Skillset</MudText>
+											<MudTextField @bind-Value="ProjectResource.ResourceSkillset" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Type</MudText>
+											<MudSelect T="string" @bind-Value="ProjectResource.ResourceType" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Class="ultra-compact-input">
+												<MudSelectItem Value="@("")" Disabled="true">Select</MudSelectItem>
+												<MudSelectItem Value="@("INTERNAL")">INTERNAL</MudSelectItem>
+												<MudSelectItem Value="@("VENDOR")">VENDOR</MudSelectItem>
+											</MudSelect>
+										</MudItem>
+										<MudItem xs="5">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Resource Remark</MudText>
+											<MudTextField @bind-Value="ProjectResource.ResourceRemark" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" />
+										</MudItem>
+
+										@* ROW 3: Timelines (Moved here to make room for Row 2) *@
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">Start Date</MudText>
+											<MudDatePicker @bind-Date="ProjectResource.ResourceStartDate" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" />
+										</MudItem>
+										<MudItem xs="3">
+											<MudText Typo="Typo.caption" Style="font-size: 0.65rem; color: gray;">End Date</MudText>
+											<MudDatePicker @bind-Date="ProjectResource.ResourceEndDate" Variant="Variant.Outlined" Margin="Margin.Dense" Class="ultra-compact-input" DateFormat="dd-MMM-yyyy" />
+										</MudItem>
+
+										@* Action Buttons *@
+										<MudItem xs="6" Class="d-flex justify-end align-end gap-2 pb-1">
+											<MudButton Variant="Variant.Outlined" Color="Color.Default" Size="Size.Small" OnClick="ResetResourceForm" StartIcon="@Icons.Material.Filled.Refresh">
+												Reset
+											</MudButton>
+											<MudButton Variant="Variant.Filled" Color="@(_editingResource == null ? Color.Info : Color.Warning)" Size="Size.Small" OnClick="AddResourceToList" StartIcon="@Icons.Material.Filled.Add">
+												@(_editingResource == null ? "Add to List" : "Update Item")
+											</MudButton>
+										</MudGrid>
+									</MudPaper>
+								</MudItem>
+
+								@* --- RESOURCE LIST GRID --- *@
+								<MudItem xs="12" Class="mt-2">
+									<MudText Typo="Typo.caption" Color="Color.Primary"><b>RESOURCES TO BE SAVED (@ResourceList.Count)</b></MudText>
+									<MudTable Items="@ResourceList" Dense="true" Hover="true" Bordered="true" Elevation="0" Class="mt-1" HorizontalScrollbar="true">
+										<HeaderContent>
+											<MudTh Class="grid-header">Code</MudTh>
+											<MudTh Class="grid-header">Name</MudTh>
+											<MudTh Class="grid-header">Designation</MudTh>
+											<MudTh Class="grid-header">Role</MudTh>
+											<MudTh Class="grid-header">Skillset</MudTh>
+											<MudTh Class="grid-header">Type</MudTh>
+											<MudTh Class="grid-header">Start Date</MudTh>
+											<MudTh Class="grid-header">End Date</MudTh>
+											<MudTh Class="grid-header">Remarks</MudTh>
+											<MudTh Class="grid-header" Style="width:80px">Action</MudTh>
+										</HeaderContent>
+										<RowTemplate>
+											<MudTd Class="grid-data">@context.ResourceCode</MudTd>
+											<MudTd Class="grid-data"><b>@context.ResourceName</b></MudTd>
+											<MudTd Class="grid-data">@context.ResourceDesig</MudTd>
+											<MudTd Class="grid-data">@context.ResourceRole</MudTd>
+											<MudTd Class="grid-data">@context.ResourceSkillset</MudTd>
+											<MudTd Class="grid-data">
+												<MudChip T="string" Size="Size.Small" Color="@(context.ResourceType == "INTERNAL" ? Color.Success : Color.Info)" Style="font-size:0.65rem; height:18px;">
+													@(context.ResourceType ?? "NA")
+												</MudChip>
+											</MudTd>
+											<MudTd Class="grid-data">@context.ResourceStartDate?.ToString("dd-MMM-yyyy")</MudTd>
+											<MudTd Class="grid-data">@context.ResourceEndDate?.ToString("dd-MMM-yyyy")</MudTd>
+											<MudTd Class="grid-data" Style="max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">@context.ResourceRemark</MudTd>
+											<MudTd>
+												<div class="d-flex">
+

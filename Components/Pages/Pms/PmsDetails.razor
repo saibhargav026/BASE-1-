@@ -1,0 +1,188 @@
+﻿@page "/pms/details"
+@using DIT_DIARY_PORTAL.Interfaces
+@using DIT_DIARY_PORTAL.Models.Entities
+@inject IPmsService PmsService
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-6">
+    <div class="pa-4 mb-6 rounded-lg d-flex align-center justify-space-between shadow-sm"
+         style=" border-left: 6px solid var(--mud-palette-primary); backdrop-filter: blur(10px); border: 1px solid rgba(0,0,0,0.05);">
+        <div class="d-flex align-center">
+            <div class="pa-3 rounded-circle d-flex align-center justify-center mr-4"
+                 style="background-color: var(--mud-palette-primary-hover); color: white;">
+                <MudIcon Icon="@Icons.Material.Filled.ListAlt" Size="Size.Medium" />
+            </div>
+            <div>
+                <MudText Typo="Typo.h4" Style="font-weight: 800; letter-spacing: -0.5px; color: #2c3e50;">
+                    Ticket Status Details
+                </MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary d-flex align-center">
+                    <MudIcon Icon="@Icons.Material.Filled.Update" Size="Size.Small" Class="mr-1" />
+                    Real-time workload matrix for FY @_selectedFy
+                </MudText>
+            </div>
+        </div>
+
+        <div class="d-flex align-center gap-4">
+            @* --- FINANCIAL YEAR DROPDOWN --- *@
+            <div style="width: 150px;">
+                <MudSelect T="string" Label="Financial Year" Value="@_selectedFy" ValueChanged="OnFyChanged" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense">
+                    <MudSelectItem Value="@("2021-22")">2021-22</MudSelectItem>
+                    <MudSelectItem Value="@("2022-23")">2022-23</MudSelectItem>
+                    <MudSelectItem Value="@("2023-24")">2023-24</MudSelectItem>
+                    <MudSelectItem Value="@("2024-25")">2024-25</MudSelectItem>
+                    <MudSelectItem Value="@("2025-26")">2025-26</MudSelectItem>
+                </MudSelect>
+            </div>
+
+            @* --- EXPORT ICON BUTTON (Consistent with Network Infra) --- *@
+            <MudTooltip Text="Download Excel Report">
+                <MudIconButton Icon="@Icons.Material.Filled.FileDownload"
+                               Color="Color.Success"
+                               OnClick="ExportToExcel"
+                               Variant="Variant.Filled"
+                               Size="Size.Medium" />
+            </MudTooltip>
+        </div>
+    </div>
+
+    <MudTable Items="@DisplayList" Hover="true" Striped="false" Bordered="true" Elevation="4"
+              Class="rounded-lg border-solid border-2 mud-border-primary" Dense="true" RowsPerPage="20">
+        <ToolBarContent>
+            <MudText Typo="Typo.h6">Owner Workload Matrix (@_selectedFy)</MudText>
+            <MudSpacer />
+            <MudTextField @bind-Value="_searchString" Placeholder="Search Owner..." Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0" Immediate="true" />
+        </ToolBarContent>
+        <HeaderContent>
+            <MudTh Style="text-align:center">SL.No</MudTh>
+            <MudTh Style="text-align:center">Project Owner</MudTh>
+            <MudTh Style="text-align:center">Work in Progress</MudTh>
+            <MudTh Style="text-align:center">Temporary</MudTh>
+            <MudTh Style="text-align:center">Under Clarification</MudTh>
+            <MudTh Style="text-align:center">Under Testing ( at DIT)</MudTh>
+            <MudTh Style="text-align:center">Under UAT ( at Vertical)</MudTh>
+            <MudTh Style="text-align:center">With PMS Admin</MudTh>
+            <MudTh Style="text-align:center">Submitted for Code review to CISO</MudTh>
+            <MudTh Style="text-align:center;"><b>Grand Total</b></MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            @if (context == "TOTAL_ROW_MARKER")
+            {
+                <MudTd colspan="2" Style="text-align:right; font-weight: bold; background-color: var(--mud-palette-background-grey);">TOTAL</MudTd>
+                <MudTd Style="text-align:center; font-weight: bold; background-color: var(--mud-palette-background-grey);">@_filteredTickets.Count(x => x.STATUS == "Work in Progress")</MudTd>
+                <MudTd Style="text-align:center; font-weight: bold; background-color: var(--mud-palette-background-grey);">@_filteredTickets.Count(x => x.STATUS == "Temporary")</MudTd>
+                <MudTd Style="text-align:center; font-weight: bold; background-color: var(--mud-palette-background-grey);">@_filteredTickets.Count(x => x.STATUS == "Under Clarification")</MudTd>
+                <MudTd Style="text-align:center; font-weight: bold; background-color: var(--mud-palette-background-grey);">@_filteredTickets.Count(x => x.STATUS == "Under Testing ( at DIT)")</MudTd>
+                <MudTd Style="text-align:center; font-weight: bold; background-color: var(--mud-palette-background-grey);">@_filteredTickets.Count(x => x.STATUS == "Under UAT ( at Vertical)")</MudTd>
+                <MudTd Style="text-align:center; font-weight: bold; background-color: var(--mud-palette-background-grey);">@_filteredTickets.Count(x => x.STATUS == "With PMS Admin")</MudTd>
+                <MudTd Style="text-align:center; font-weight: bold; background-color: var(--mud-palette-background-grey);">@_filteredTickets.Count(x => x.STATUS == "Submitted for Code review to CISO")</MudTd>
+                <MudTd Style="text-align:center; font-weight: bold; background-color: var(--mud-palette-background-grey);">@_filteredTickets.Count</MudTd>
+            }
+            else
+            {
+                <MudTd Style="text-align:center">@((_groupedOwners.ToList().IndexOf(context) + 1).ToString())</MudTd>
+                <MudTd DataLabel="Owner"><b>@context</b></MudTd>
+                <MudTd Style="text-align:center">@GetCount(context, "Work in Progress")</MudTd>
+                <MudTd Style="text-align:center">@GetCount(context, "Temporary")</MudTd>
+                <MudTd Style="text-align:center">@GetCount(context, "Under Clarification")</MudTd>
+                <MudTd Style="text-align:center">@GetCount(context, "Under Testing ( at DIT)")</MudTd>
+                <MudTd Style="text-align:center">@GetCount(context, "Under UAT ( at Vertical)")</MudTd>
+                <MudTd Style="text-align:center">@GetCount(context, "With PMS Admin")</MudTd>
+                <MudTd Style="text-align:center">@GetCount(context, "Submitted for Code review to CISO")</MudTd>
+                <MudTd Style="text-align:center;"><b>@_filteredTickets.Count(x => x.PROJECT_OWNER == context)</b></MudTd>
+            }
+        </RowTemplate>
+
+        <PagerContent>
+            <MudTablePager PageSizeOptions="new int[] { 10, 20, 50 }" />
+        </PagerContent>
+    </MudTable>
+</MudContainer>
+
+@code {
+    private List<PmsTicket> _tickets = new();
+    private List<PmsTicket> _filteredTickets = new();
+    private string _searchString = "";
+    private string _selectedFy = "2025-26";
+
+    private IEnumerable<string> _groupedOwners => _filteredTickets
+        .Select(x => x.PROJECT_OWNER ?? "Unknown")
+        .Distinct()
+        .Where(x => string.IsNullOrWhiteSpace(_searchString) || x.Contains(_searchString, StringComparison.OrdinalIgnoreCase));
+
+    private IEnumerable<string> DisplayList => _groupedOwners.Append("TOTAL_ROW_MARKER");
+
+    protected override async Task OnInitializedAsync()
+    {
+        _tickets = await PmsService.GetAllTicketsAsync();
+        FilterData();
+    }
+
+    private void OnFyChanged(string fy)
+    {
+        _selectedFy = fy;
+        FilterData();
+    }
+
+    private void FilterData()
+    {
+        _filteredTickets = _tickets.ToList();
+        StateHasChanged();
+    }
+
+    private int GetCount(string owner, string status) =>
+        _filteredTickets.Count(x => x.PROJECT_OWNER == owner && x.STATUS == status);
+
+    private async Task ExportToExcel()
+    {
+        var csv = new System.Text.StringBuilder();
+
+        // Header
+        csv.AppendLine("SL.No,Project Owner,Work in Progress,Temporary,Under Clarification,Under Testing (at DIT),Under UAT (at Vertical),With PMS Admin,Submitted for Code review to CISO,Grand Total");
+
+        // Data Rows
+        int slNo = 1;
+        foreach (var owner in _groupedOwners)
+        {
+            var row = new List<string>
+            {
+                slNo.ToString(),
+                owner,
+                GetCount(owner, "Work in Progress").ToString(),
+                GetCount(owner, "Temporary").ToString(),
+                GetCount(owner, "Under Clarification").ToString(),
+                GetCount(owner, "Under Testing ( at DIT)").ToString(),
+                GetCount(owner, "Under UAT ( at Vertical)").ToString(),
+                GetCount(owner, "With PMS Admin").ToString(),
+                GetCount(owner, "Submitted for Code review to CISO").ToString(),
+                _filteredTickets.Count(x => x.PROJECT_OWNER == owner).ToString()
+            };
+            csv.AppendLine(string.Join(",", row));
+            slNo++;
+        }
+
+        // Total Row
+        var totals = new List<string>
+        {
+            "",
+            "TOTAL",
+            _filteredTickets.Count(x => x.STATUS == "Work in Progress").ToString(),
+            _filteredTickets.Count(x => x.STATUS == "Temporary").ToString(),
+            _filteredTickets.Count(x => x.STATUS == "Under Clarification").ToString(),
+            _filteredTickets.Count(x => x.STATUS == "Under Testing ( at DIT)").ToString(),
+            _filteredTickets.Count(x => x.STATUS == "Under UAT ( at Vertical)").ToString(),
+            _filteredTickets.Count(x => x.STATUS == "With PMS Admin").ToString(),
+            _filteredTickets.Count(x => x.STATUS == "Submitted for Code review to CISO").ToString(),
+            _filteredTickets.Count.ToString()
+        };
+        csv.AppendLine(string.Join(",", totals));
+
+        var bytes = System.Text.Encoding.UTF8.GetBytes(csv.ToString());
+        var base64 = Convert.ToBase64String(bytes);
+
+        // Uses the JS helper defined in App.razor
+        await JS.InvokeVoidAsync("downloadFile", $"PMS_Ticket_Details_{_selectedFy}.csv", base64);
+    }
+}

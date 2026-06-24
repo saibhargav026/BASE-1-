@@ -1,0 +1,178 @@
+﻿@page "/network/details"
+@using DIT_DIARY_PORTAL.Models.DTO
+@using DIT_DIARY_PORTAL.Models.Entities
+@using DIT_DIARY_PORTAL.Interfaces
+@inject INetworkService NetworkService
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    <MudText Typo="Typo.h4" Class="mb-6">Network Inventory Management</MudText>
+
+    <MudPaper Class="pa-4 mb-6" Elevation="3">
+        <MudGrid AlignItems="AlignItems.Center">
+            @* Filter Section *@
+            <MudItem xs="12" sm="3">
+                <MudSelect T="string" Label="Zone" @bind-Value="_zoneFilter" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense">
+                    <MudSelectItem Value="@("All")">All Zones</MudSelectItem>
+                    @foreach (var zone in _stats.DistinctZones)
+                    {
+                        <MudSelectItem Value="@zone">@zone</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="3">
+                <MudSelect T="string" Label="Region" @bind-Value="_roFilter" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense">
+                    <MudSelectItem Value="@("All")">All Regions</MudSelectItem>
+                    @foreach (var ro in _stats.DistinctRegions)
+                    {
+                        <MudSelectItem Value="@ro">@ro</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+
+            <MudItem xs="12" sm="6" Class="d-flex align-center justify-end gap-2">
+                @* Download Sample Button *@
+                <MudTooltip Text="Download Sample Template">
+                    <MudIconButton Icon="@Icons.Material.Filled.Description"
+                                   Color="Color.Warning"
+                                   Variant="Variant.Filled"
+                                   Size="Size.Medium"
+                                   OnClick="DownloadSampleExcel" />
+                </MudTooltip>
+
+                @* Upload Button *@
+                <MudTooltip Text="Upload Excel Data">
+                    <MudFileUpload T="IBrowserFile" FilesChanged="UploadExcel" Accept=".xlsx">
+                        <ActivatorContent>
+                            <MudIconButton Icon="@Icons.Material.Filled.FileUpload"
+                                           Color="Color.Info"
+                                           Variant="Variant.Filled"
+                                           Size="Size.Medium" />
+                        </ActivatorContent>
+                    </MudFileUpload>
+                </MudTooltip>
+
+                @* Download Report Button *@
+                <MudTooltip Text="Download Full Report">
+                    <MudIconButton Icon="@Icons.Material.Filled.FileDownload"
+                                   Color="Color.Success"
+                                   Variant="Variant.Filled"
+                                   Size="Size.Medium"
+                                   OnClick="ExportExcel" />
+                </MudTooltip>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    <MudTable @ref="_tableRef" Items="@FilteredData" Hover="true" Striped="true" FixedHeader="true" Height="550px" Elevation="3"
+              ReadOnly="false" CanCancelEdit="true" RowEditPreview="BackupItem" RowEditCancel="ResetItem"
+              RowEditCommit="UpdateItem" EditTrigger="TableEditTrigger.EditButton" ApplyButtonPosition="TableApplyButtonPosition.End"
+              Context="item">
+        <HeaderContent>
+            <MudTh>Branch Name</MudTh>
+            <MudTh>Region</MudTh>
+            <MudTh>Zone</MudTh>
+            <MudTh>Primary Provider</MudTh>
+            <MudTh>Secondary Provider</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Branch Name">@item.BRANCH_NAME</MudTd>
+            <MudTd DataLabel="Region">@item.RO_NAME</MudTd>
+            <MudTd DataLabel="Zone">@item.ZONE_NAME</MudTd>
+            <MudTd DataLabel="Primary Provider">@item.PRIMARY_LINK</MudTd>
+            <MudTd DataLabel="Secondary Provider">@item.SECONDARY_LINK</MudTd>
+        </RowTemplate>
+        <RowEditingTemplate>
+            <MudTd DataLabel="Branch Name"><MudText>@item.BRANCH_NAME</MudText></MudTd>
+            <MudTd DataLabel="Region"><MudText>@item.RO_NAME</MudText></MudTd>
+            <MudTd DataLabel="Zone"><MudText>@item.ZONE_NAME</MudText></MudTd>
+            <MudTd DataLabel="Primary Provider">
+                <MudTextField @bind-Value="@item.PRIMARY_LINK" Margin="Margin.Dense" Variant="Variant.Outlined" />
+            </MudTd>
+            <MudTd DataLabel="Secondary Provider">
+                <MudTextField @bind-Value="@item.SECONDARY_LINK" Margin="Margin.Dense" Variant="Variant.Outlined" />
+            </MudTd>
+        </RowEditingTemplate>
+        <PagerContent><MudTablePager /></PagerContent>
+    </MudTable>
+</MudContainer>
+
+@code {
+    private MudTable<NetworkInventory> _tableRef = null!;
+    private List<NetworkInventory> _allData = new();
+    private NetworkDashboardStats _stats = new();
+    private string _zoneFilter = "All";
+    private string _roFilter = "All";
+    private NetworkInventory _elementBeforeEdit = new();
+
+    protected override async Task OnInitializedAsync() => await LoadData();
+
+    private async Task LoadData()
+    {
+        _allData = await NetworkService.GetNetworkInventoriesAsync();
+        _stats = NetworkService.GetDashboardStats(_allData);
+    }
+
+    private IEnumerable<NetworkInventory> FilteredData =>
+        NetworkService.FilterNetworkData(_allData, _zoneFilter, _roFilter);
+
+    private void BackupItem(object item)
+    {
+        var record = (NetworkInventory)item;
+        _elementBeforeEdit = new NetworkInventory
+        {
+            PRIMARY_LINK = record.PRIMARY_LINK,
+            SECONDARY_LINK = record.SECONDARY_LINK
+        };
+    }
+
+    private void ResetItem(object item)
+    {
+        var record = (NetworkInventory)item;
+        record.PRIMARY_LINK = _elementBeforeEdit.PRIMARY_LINK;
+        record.SECONDARY_LINK = _elementBeforeEdit.SECONDARY_LINK;
+    }
+
+    private async void UpdateItem(object item)
+    {
+        var record = (NetworkInventory)item;
+        bool success = await NetworkService.UpdateNetworkInventoryAsync(record);
+        if (success)
+        {
+            Snackbar.Add("Record updated successfully", Severity.Success);
+            await LoadData();
+        }
+        else Snackbar.Add("Save failed", Severity.Error);
+        StateHasChanged();
+    }
+
+    private async Task DownloadSampleExcel()
+    {
+        var fileBytes = NetworkService.GenerateNetworkSampleExcel();
+        await JS.InvokeVoidAsync("downloadFile", "Network_Inventory_Template.xlsx", Convert.ToBase64String(fileBytes));
+    }
+
+    private async Task UploadExcel(IBrowserFile file)
+    {
+        if (file == null) return;
+        try
+        {
+            using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+            var result = await NetworkService.UploadNetworkExcelAsync(stream);
+            if (result.SuccessCount > 0)
+            {
+                await LoadData();
+                Snackbar.Add($"Imported {result.SuccessCount} records", Severity.Success);
+            }
+            else Snackbar.Add($"Import failed: {result.ErrorMessage}", Severity.Error);
+        }
+        catch (Exception ex) { Snackbar.Add($"Error: {ex.Message}", Severity.Error); }
+    }
+
+    private async Task ExportExcel()
+    {
+        var fileBytes = NetworkService.GenerateNetworkExcelExport(FilteredData);
+        await JS.InvokeVoidAsync("downloadFile", $"Network_Details_{DateTime.Now:yyyyMMdd}.xlsx", Convert.ToBase64String(fileBytes));
+    }
+}

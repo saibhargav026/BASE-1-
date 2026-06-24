@@ -1,0 +1,350 @@
+﻿@page "/audit/details"
+@using DIT_DIARY_PORTAL.Models.DTO
+@inject IAuditService AuditService
+@inject IJSRuntime _js
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    @* --- TOP LEVEL YEAR FILTER --- *@
+    <MudPaper Class="pa-4 mb-4" Elevation="1">
+        <MudGrid Spacing="3" AlignItems="AlignItems.Center">
+            <MudItem xs="12" sm="4">
+                @* Fixed: Financial Year defaults to 2025 and triggers LoadData *@
+                <MudSelect T="int?" Label="Financial Year" Value="@_selectedYear" ValueChanged="OnYearChanged"
+                           Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense">
+                    <MudSelectItem T="int?" Value="@(2026)">2026-27</MudSelectItem>
+                    <MudSelectItem T="int?" Value="@(2025)">2025-26</MudSelectItem>
+                    <MudSelectItem T="int?" Value="@(2024)">2024-25</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="8" Class="d-flex justify-end align-center">
+                <MudText Typo="Typo.h6" Class="mr-4">Audit Category:</MudText>
+                <MudSelect T="string" Value="@_selectedAuditType" ValueChanged="OnAuditTypeChanged"
+                           Variant="Variant.Filled" Dense="true" Style="max-width:300px">
+                    <MudSelectItem Value="@("RBI Audit")">RBI Audit</MudSelectItem>
+                    <MudSelectItem Value="@("IS Audit")">IS Audit</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @* --- DYNAMIC FILTER BAR --- *@
+    <MudPaper Class="pa-4 mb-4" Elevation="1">
+        <MudGrid Spacing="2" AlignItems="AlignItems.Center">
+            @if (_selectedAuditType == "RBI Audit")
+            {
+                <MudItem xs="12" sm="6" md="2">
+                    @* Added ValueChanged to trigger ApplyFilters immediately *@
+                    <MudSelect T="string" Label="Vertical" Value="@_selectedVertical" ValueChanged="OnVerticalChanged"
+                               Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense" Clearable="true">
+                        @foreach (var v in _verticals)
+                        {
+                            <MudSelectItem Value="@v">@v</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="2">
+                    <MudSelect T="string" Label="Team" Value="@_selectedTeam" ValueChanged="OnTeamChanged"
+                               Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense" Clearable="true">
+                        @foreach (var t in _teams)
+                        {
+                            <MudSelectItem Value="@t">@t</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="2">
+                    <MudSelect T="int?" Label="Month" Value="@_selectedMonth" ValueChanged="OnMonthChanged"
+                               Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense" Clearable="true">
+                        @foreach (var m in _monthNames)
+                        {
+                            <MudSelectItem T="int?" Value="@m.Key">@m.Value</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+            }
+            else
+            {
+                <MudItem xs="12" sm="6" md="3">
+                    <MudSelect T="string" Label="Branch Name" Value="@_selectedBranch" ValueChanged="OnBranchChanged"
+                               Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense" Clearable="true">
+                        @foreach (var b in _branches)
+                        {
+                            <MudSelectItem Value="@b">@b</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6" md="3">
+                    <MudSelect T="string" Label="Risk Level" Value="@_selectedRisk" ValueChanged="OnRiskChanged"
+                               Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense" Clearable="true">
+                        <MudSelectItem Value="@("HIGH")">High</MudSelectItem>
+                        <MudSelectItem Value="@("MEDIUM")">Medium</MudSelectItem>
+                        <MudSelectItem Value="@("LOW")">Low</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+            }
+
+            <MudItem xs="12" md="6" Class="d-flex justify-end">
+                @* Reset Filter *@
+                <MudTooltip Text="Reset Filters">
+                    <MudIconButton Icon="@Icons.Material.Filled.Refresh" Color="Color.Error" OnClick="ResetFilters" />
+                </MudTooltip>
+
+                @* Download Template - Now works for both RBI and IS Audit *@
+                <MudTooltip Text="Download Sample Template">
+                    <MudIconButton Icon="@Icons.Material.Filled.Description" Color="Color.Warning" OnClick="DownloadSample" />
+                </MudTooltip>
+
+                @* Upload Excel - Enabled for both *@
+                <MudFileUpload T="IBrowserFile" FilesChanged="UploadExcel" Accept=".xlsx">
+                    <ActivatorContent>
+                        <MudTooltip Text="Upload Excel">
+                            <MudIconButton Icon="@Icons.Material.Filled.FileUpload" Color="Color.Info" />
+                        </MudTooltip>
+                    </ActivatorContent>
+                </MudFileUpload>
+
+                @* Export to Excel *@
+                <MudTooltip Text="Export to Excel">
+                    <MudIconButton Icon="@Icons.Material.Filled.CloudDownload" Color="Color.Primary" OnClick="ExportToExcel" />
+                </MudTooltip>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @* --- DATA TABLE --- *@
+    <MudTable T="AuditDetailDto" Items="@_filteredDetails" Hover="true" Striped="true" FixedHeader="true" Height="500px" Dense="true" Bordered="true" Loading="@_isLoading">
+        <LoadingContent>
+        <MudStack AlignItems="AlignItems.Center" Class="pa-4">
+            <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+            <MudText Typo="Typo.body1">Fetching @_selectedAuditType records...</MudText>
+        </MudStack>
+    </LoadingContent>
+
+    <NoRecordsContent>
+        <MudAlert Severity="Severity.Info" Class="ma-4">
+            No records found for the selected filters or audit type.
+        </MudAlert>
+    </NoRecordsContent>
+        <HeaderContent>
+            <MudTh>Sno</MudTh>
+            @if (_selectedAuditType == "RBI Audit")
+            {
+                <MudTh>Vertical</MudTh>
+                <MudTh>Team</MudTh>
+                <MudTh>Date</MudTh>
+                <MudTh Style="text-align: center;">Total</MudTh>
+                <MudTh Style="text-align: center;">Open</MudTh>
+                <MudTh Style="text-align: center;">Closed</MudTh>
+            }
+            else
+            {
+                <MudTh>Branch</MudTh>
+                <MudTh>Risk</MudTh>
+                <MudTh>Audit Subject</MudTh>
+                <MudTh>Report Release Date</MudTh>
+                <MudTh>Observation</MudTh>
+            }
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.S_NO</MudTd>
+            @if (_selectedAuditType == "RBI Audit")
+            {
+                <MudTd>@context.VERTICAL</MudTd>
+                <MudTd>@context.TEAM</MudTd>
+                <MudTd>@context.DATE_OF_ENTRY?.ToString("dd-MMM-yyyy")</MudTd>
+                <MudTd Style="text-align: center;">@context.TOTAL</MudTd>
+                <MudTd Style="text-align: center;" Class="red-text"><b>@context.OPEN</b></MudTd>
+                <MudTd Style="text-align: center;" Class="green-text"><b>@context.CLOSED</b></MudTd>
+            }
+            else
+            {
+                <MudTd>@context.TEAM</MudTd> @* Mapped from BRAN_NAME *@
+                <MudTd>
+                    <MudChip T="string" Size="Size.Small" Color="@GetRiskColor(context.RISK_LEVEL)">
+                        @context.RISK_LEVEL
+                    </MudChip>
+                </MudTd>
+                <MudTd>@context.PROD_DESC</MudTd>
+                <MudTd>@context.REPORT_RELEASE_DATE?.ToString("dd-MMM-yyyy")</MudTd>
+                <MudTd Style="max-width:300px; text-overflow:ellipsis; overflow:hidden; white-space:nowrap;">
+                    @context.AUDIT_COMMENT
+                </MudTd>
+            }
+        </RowTemplate>
+        <PagerContent><MudTablePager /></PagerContent>
+    </MudTable>
+</MudContainer>
+
+@code {
+    private string _selectedAuditType = "RBI Audit";
+    private int? _selectedYear = 2025; // Default Financial Year
+    private bool _isLoading = false;
+
+    private List<AuditDetailDto> _allDetails = new();
+    private List<AuditDetailDto> _filteredDetails = new();
+
+    private List<string> _verticals = new();
+    private List<string> _teams = new();
+    private List<string> _branches = new();
+    private Dictionary<int, string> _monthNames = new() { { 1, "Jan" }, { 2, "Feb" }, { 3, "Mar" }, { 4, "Apr" }, { 5, "May" }, { 6, "Jun" }, { 7, "Jul" }, { 8, "Aug" }, { 9, "Sep" }, { 10, "Oct" }, { 11, "Nov" }, { 12, "Dec" } };
+
+    private string _selectedVertical, _selectedTeam, _selectedBranch, _selectedRisk;
+    private int? _selectedMonth;
+
+    protected override async Task OnInitializedAsync() => await LoadData();
+
+    // Event handlers to ensure table updates on every change
+    private async Task OnYearChanged(int? year) { _selectedYear = year; await LoadData(); }
+
+    private void OnVerticalChanged(string val) { _selectedVertical = val; ApplyFilters(); }
+    private void OnTeamChanged(string val) { _selectedTeam = val; ApplyFilters(); }
+    private void OnMonthChanged(int? val) { _selectedMonth = val; ApplyFilters(); }
+    private void OnBranchChanged(string val) { _selectedBranch = val; ApplyFilters(); }
+    private void OnRiskChanged(string val) { _selectedRisk = val; ApplyFilters(); }
+
+    private async Task OnAuditTypeChanged(string val)
+    {
+        _selectedAuditType = val;
+
+        // 1. Clear existing lists immediately so the UI shows 'No Records' or 'Loading'
+        _allDetails = new();
+        _filteredDetails = new();
+
+        // 2. Reset all filters to prevent logic conflicts
+        ResetFilters();
+
+        // 3. Trigger UI refresh to clear the table/pagination before the task starts
+        StateHasChanged();
+
+        // 4. Fetch new data
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _isLoading = true;
+        StateHasChanged(); // Ensure the "Loading" spinner appears
+
+        // Fetch new records from service
+        _allDetails = await AuditService.GetDetailsByTypeAsync(_selectedAuditType);
+
+        // Re-populate dropdown filters based on new data
+        if (_selectedAuditType == "RBI Audit")
+        {
+            _verticals = _allDetails.Select(x => x.VERTICAL).Distinct().Where(x => !string.IsNullOrEmpty(x)).OrderBy(x => x).ToList();
+            _teams = _allDetails.Select(x => x.TEAM).Distinct().Where(x => !string.IsNullOrEmpty(x)).OrderBy(x => x).ToList();
+        }
+        else
+        {
+            _branches = _allDetails.Select(x => x.TEAM).Distinct().Where(x => !string.IsNullOrEmpty(x)).OrderBy(x => x).ToList();
+        }
+
+        // Apply filters which will update _filteredDetails and refresh pagination
+        ApplyFilters();
+
+        _isLoading = false;
+        StateHasChanged();
+    }
+
+    private void ApplyFilters()
+    {
+        _filteredDetails = _allDetails.Where(x =>
+        {
+            if (_selectedAuditType == "RBI Audit")
+            {
+                return (string.IsNullOrEmpty(_selectedVertical) || x.VERTICAL == _selectedVertical) &&
+                       (string.IsNullOrEmpty(_selectedTeam) || x.TEAM == _selectedTeam) &&
+                       (!_selectedMonth.HasValue || (x.DATE_OF_ENTRY.HasValue && x.DATE_OF_ENTRY.Value.Month == _selectedMonth));
+            }
+            else
+            {
+                // Use TEAM property for Branch Name filtering as per service mapping
+                return (string.IsNullOrEmpty(_selectedBranch) || x.TEAM == _selectedBranch) &&
+                       (string.IsNullOrEmpty(_selectedRisk) || x.RISK_LEVEL == _selectedRisk);
+            }
+        }).ToList();
+
+        StateHasChanged();
+    }
+
+    private void ResetFilters()
+    {
+        _selectedVertical = _selectedTeam = _selectedBranch = _selectedRisk = null;
+        _selectedMonth = null;
+        ApplyFilters();
+    }
+
+    private Color GetRiskColor(string risk) => risk?.ToUpper() switch { "HIGH" => Color.Error, "MEDIUM" => Color.Warning, "LOW" => Color.Success, _ => Color.Default };
+
+    // Download/Upload/Export Logic remains unchanged...
+    private async Task DownloadSample()
+    {
+        try
+        {
+            byte[] fileBytes;
+            string fileName;
+
+            if (_selectedAuditType == "IS Audit")
+            {
+                // Call the IS Audit specific template generator
+                fileBytes = AuditService.GenerateIsAuditTemplate();
+                fileName = $"IS_Audit_Template_{DateTime.Now:yyyyMMdd}.xlsx";
+            }
+            else
+            {
+                // Call the RBI Audit template generator
+                fileBytes = AuditService.GenerateRbiAuditTemplate();
+                fileName = $"RBI_Audit_Template_{DateTime.Now:yyyyMMdd}.xlsx";
+            }
+
+            // Trigger the JS helper function to download the file
+            await _js.InvokeVoidAsync("downloadFile", fileName, Convert.ToBase64String(fileBytes));
+            Snackbar.Add($"{_selectedAuditType} template downloaded", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Download failed: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task UploadExcel(IBrowserFile file)
+    {
+        using var memoryStream = new MemoryStream();
+        await file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024).CopyToAsync(memoryStream);
+        memoryStream.Position = 0;
+
+        bool success = _selectedAuditType == "IS Audit"
+            ? await AuditService.UploadIsAuditDataAsync(memoryStream)
+            : await AuditService.UploadRbiAuditDataAsync(memoryStream);
+
+        if (success)
+        {
+            Snackbar.Add($"{_selectedAuditType} Uploaded!", Severity.Success);
+            await LoadData();
+        }
+    }
+    private async Task ExportToExcel()
+    {
+        try
+        {
+            _isLoading = true;
+            // Use the filtered list to export only what is currently visible to the user
+            byte[] fileBytes = AuditService.ExportDetailsToExcel(_filteredDetails, _selectedAuditType);
+
+            string fileName = $"{_selectedAuditType.Replace(" ", "_")}_Details_{DateTime.Now:yyyyMMdd}.xlsx";
+
+            // Trigger the JS helper function to download the file
+            await _js.InvokeVoidAsync("downloadFile", fileName, Convert.ToBase64String(fileBytes));
+
+            Snackbar.Add($"{_selectedAuditType} data exported successfully", Severity.Success);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Export failed: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+}

@@ -1,0 +1,158 @@
+﻿@page "/sms/dashboard"
+@using DIT_DIARY_PORTAL.Interfaces
+@using DIT_DIARY_PORTAL.Models.Entities
+@using DIT_DIARY_PORTAL.Models.DTO
+@inject ISmsService SmsService
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    <div class="d-flex justify-space-between align-center mb-6">
+        <div>
+            <MudText Typo="Typo.h4">SMS Expenditure Analytics</MudText>
+            <MudText Typo="Typo.subtitle1" Color="Color.Primary"><b>Financial Year: @_selectedFyDisplay</b></MudText>
+        </div>
+        <div class="d-flex gap-4">
+            @* View Type Filter *@
+            <div style="width: 150px;">
+                <MudSelect T="string" Label="View Type" Value="@_selectedViewType" ValueChanged="OnViewTypeChanged" Variant="Variant.Outlined" Dense="true">
+                    <MudSelectItem Value="@("Monthly")">Monthly</MudSelectItem>
+                    <MudSelectItem Value="@("Quarterly")">Quarterly</MudSelectItem>
+                    <MudSelectItem Value="@("Yearly")">Yearly</MudSelectItem>
+                </MudSelect>
+            </div>
+
+            @* Month Filter (Visible only for Monthly View) *@
+            @if (_selectedViewType == "Monthly")
+            {
+                <div style="width: 150px;">
+                    <MudSelect T="string" Label="Month" Value="@_selectedMonth" ValueChanged="OnMonthChanged" Variant="Variant.Outlined" Dense="true">
+                        <MudSelectItem Value="@("All")">All Months</MudSelectItem>
+                        @foreach (var m in _months)
+                        {
+                            <MudSelectItem Value="@m">@m</MudSelectItem>
+                        }
+                    </MudSelect>
+                </div>
+            }
+
+            @* Financial Year Filter *@
+            <div style="width: 150px;">
+                <MudSelect T="string" Label="Financial Year" Value="@_selectedFyDisplay" ValueChanged="OnYearChanged" Variant="Variant.Outlined" Dense="true">
+                    @foreach (var fy in _formattedYears)
+                    {
+                        <MudSelectItem Value="@fy">@fy</MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+        </div>
+    </div>
+
+    @* KPI Section *@
+    <MudGrid Class="mb-6">
+        <MudItem xs="12" sm="4" md="2">
+            <MudPaper Class="pa-4 rounded-xl" Style="background: #e3f2fd;" Elevation="3">
+                <MudText Typo="Typo.caption">Total SMS</MudText>
+                <MudText Typo="Typo.h6"><b>@_stats.TotalVolume.ToString("N0")</b></MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="4" md="2">
+            <MudPaper Class="pa-4 rounded-xl" Style="background: #fce4ec;" Elevation="3">
+                <MudText Typo="Typo.caption">Expenditure</MudText>
+                <MudText Typo="Typo.h6" Color="Color.Error"><b>₹ @_stats.TotalCost.ToString("N2")</b></MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="4" md="3">
+            <MudPaper Class="pa-4 rounded-xl" Style="background: #e8f5e9;" Elevation="3">
+                <MudText Typo="Typo.caption">Total Income</MudText>
+                <MudText Typo="Typo.h6" Color="Color.Success"><b>₹ @_stats.TotalIncome.ToString("N2")</b></MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="2">
+            <MudPaper Class="pa-4 rounded-xl" Style="background: #e0f2f1;" Elevation="3">
+                <MudText Typo="Typo.caption">Net Profit</MudText>
+                <MudText Typo="Typo.h6" Style="color: #00695c;"><b>₹ @_stats.TotalProfit.ToString("N2")</b></MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="6" md="2">
+            <MudPaper Class="pa-4 rounded-xl" Style="background: #fff3e0;" Elevation="3">
+                <MudText Typo="Typo.caption">Net Loss</MudText>
+                <MudText Typo="Typo.h6" Style="color: #ef6c00;"><b>₹ @_stats.TotalLoss.ToString("N2")</b></MudText>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    @* Chart Section *@
+    <MudPaper Class="pa-6 rounded-lg" Elevation="3">
+        <MudGrid>
+            <MudItem xs="12" md="4">
+                <MudPaper Class="pa-4 rounded-lg" Elevation="3">
+                    <MudText Typo="Typo.subtitle1" Align="Align.Center">Expenditure by @_selectedViewType</MudText>
+                    <MudChart ChartType="ChartType.Pie" InputData="@_stats.ExpenditureChartData" InputLabels="@_stats.ExpenditureChartLabels" Width="100%" Height="250px" />
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" md="4">
+                <MudPaper Class="pa-4 rounded-lg" Elevation="3">
+                    <MudText Typo="Typo.subtitle1" Align="Align.Center">SMS Volume by @_selectedViewType</MudText>
+                    <MudChart ChartType="ChartType.Pie" InputData="@_stats.VolumeChartData" InputLabels="@_stats.VolumeChartLabels" Width="100%" Height="250px" />
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" md="4">
+                <MudPaper Class="pa-4 rounded-lg" Elevation="3">
+                    <MudText Typo="Typo.subtitle1" Align="Align.Center">Profit vs Loss Distribution</MudText>
+                    <MudChart ChartType="ChartType.Donut" InputData="@_stats.ProfitLossChartData" InputLabels="@_stats.ProfitLossChartLabels" Width="100%" Height="265px" />
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private string _selectedFyDisplay = "2025-26";
+    private string _selectedViewType = "Quarterly";
+    private string _selectedMonth = "All";
+    private List<string> _formattedYears = new();
+    private List<SmsExpenditure> _allData = new();
+    private SmsDashboardStats _stats = new();
+    private List<string> _months = new() { "April", "May", "June", "July", "August", "September", "October", "November", "December", "January", "February", "March" };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _allData = await SmsService.GetSmsExpendituresAsync();
+        GenerateFinancialYears();
+        RefreshStats();
+    }
+
+    private void GenerateFinancialYears()
+    {
+        _formattedYears = new List<string>();
+        int startYear = 2025;
+        for (int y = startYear; y >= 2021; y--)
+        {
+            _formattedYears.Add($"{y}-{(y + 1).ToString().Substring(2)}");
+        }
+    }
+
+    private void OnViewTypeChanged(string viewType)
+    {
+        _selectedViewType = viewType;
+        if (_selectedViewType != "Monthly") _selectedMonth = "All";
+        RefreshStats();
+    }
+
+    private void OnMonthChanged(string month)
+    {
+        _selectedMonth = month;
+        RefreshStats();
+    }
+
+    private void OnYearChanged(string fy)
+    {
+        _selectedFyDisplay = fy;
+        RefreshStats();
+    }
+
+    private void RefreshStats()
+    {
+        string baseYear = _selectedFyDisplay.Split('-')[0];
+        _stats = SmsService.GetDashboardStats(_allData, baseYear, _selectedViewType, _selectedMonth);
+    }
+}

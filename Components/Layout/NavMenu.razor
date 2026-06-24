@@ -1,0 +1,111 @@
+﻿<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="">
+            <img src="favicon.png" alt="Icon" style="width:24px; height:24px;" class="me-2" />
+            DIT DIARY PORTAL
+        </a>
+    </div>
+</div>
+
+<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
+
+<div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
+    <nav class="flex-column">
+        @* Removed the double MudNavMenu nesting to prevent CSS conflicts *@
+        <MudNavMenu>
+            @* <MudNavLink Href="/" Match="NavLinkMatch.All" Icon="@Icons.Material.Filled.Dashboard">Main Dashboard</MudNavLink> *@
+
+            @* --- PROJECT MASTER --- *@
+            <MudNavGroup Title="Project Management" Icon="@Icons.Material.Filled.AccountTree" Expanded="false">
+                <MudNavLink Href="project/dashboard" Icon="@Icons.Material.Filled.BarChart">Dashboard</MudNavLink>
+                <MudNavLink Href="project/details" Icon="@Icons.Material.Filled.FormatListBulleted">View Details</MudNavLink>
+            </MudNavGroup>
+
+            @* --- BUDGET UTILIZATION --- *@
+            <MudNavGroup Title="Budget Utilization" Icon="@Icons.Material.Filled.AccountBalanceWallet" Expanded="false">
+                <MudNavLink Href="budget/dashboard" Icon="@Icons.Material.Filled.BarChart">Dashboard</MudNavLink>
+                <MudNavLink Href="budget/details" Icon="@Icons.Material.Filled.FormatListBulleted">View Details</MudNavLink>
+            </MudNavGroup>
+
+            @* --- AUDIT --- *@
+            <MudNavGroup Title="Audit" Icon="@Icons.Material.Filled.AdminPanelSettings" Expanded="false">
+                <MudNavLink Href="audit/dashboard" Icon="@Icons.Material.Filled.BarChart">Audit Dashboard</MudNavLink>
+                <MudNavLink Href="audit/details" Icon="@Icons.Material.Filled.FormatListBulleted">Audit Details</MudNavLink>
+            </MudNavGroup>
+
+            @* --- MANPOWER LOCATION --- *@
+            @* Note: Fixed the spelling typo 'manpowerloacation' to 'manpowerlocation' *@
+            <MudNavGroup Title="Manpower Location" Icon="@Icons.Material.Filled.PersonPinCircle" Expanded="false">
+                <MudNavLink Href="manpower/dashboard" Icon="@Icons.Material.Filled.BarChart">Dashboard</MudNavLink>
+                <MudNavLink Href="manpower/details" Icon="@Icons.Material.Filled.FormatListBulleted">View Details</MudNavLink>
+            </MudNavGroup>
+
+            @* --- VENDOR CONTRACTS --- *@
+            @* <MudNavGroup Title="Vendor Contracts" Icon="@Icons.Material.Filled.Handshake" Expanded="false">
+            <MudNavLink Href="vendor/dashboard" Icon="@Icons.Material.Filled.PieChart">Vendor Dashboard</MudNavLink>
+            <MudNavLink Href="vendor/details" Icon="@Icons.Material.Filled.Description">Vendor Details</MudNavLink>
+            </MudNavGroup> *@
+
+            @* --- APPLICATION INVETORY --- *@
+            @* <MudNavGroup Title="Vendor Contracts" Icon="@Icons.Material.Filled.Handshake" Expanded="false">
+            <MudNavLink Href="vendor/dashboard" Icon="@Icons.Material.Filled.PieChart">Vendor Dashboard</MudNavLink>
+            <MudNavLink Href="vendor/details" Icon="@Icons.Material.Filled.Description">Vendor Details</MudNavLink>
+            </MudNavGroup> *@
+
+            @* --- HELPDESK PERFORMANCE --- *@
+            @* <MudNavGroup Title="Vendor Contracts" Icon="@Icons.Material.Filled.Handshake" Expanded="false">
+            <MudNavLink Href="vendor/dashboard" Icon="@Icons.Material.Filled.PieChart">Vendor Dashboard</MudNavLink>
+            <MudNavLink Href="vendor/details" Icon="@Icons.Material.Filled.Description">Vendor Details</MudNavLink>
+            </MudNavGroup> *@
+
+            @* --- HELPDESK PERFORMANCE --- *@
+            @* <MudNavGroup Title="Vendor Contracts" Icon="@Icons.Material.Filled.Handshake" Expanded="false">
+            <MudNavLink Href="vendor/dashboard" Icon="@Icons.Material.Filled.PieChart">Vendor Dashboard</MudNavLink>
+            <MudNavLink Href="vendor/details" Icon="@Icons.Material.Filled.Description">Vendor Details</MudNavLink>
+            </MudNavGroup> *@
+
+            @* PMS *@
+            <MudNavGroup Title="PMS Management" Icon="@Icons.Material.Filled.Work" Expanded="false">
+                <MudNavLink Href="pms/dashboard" Icon="@Icons.Material.Filled.BarChart">PMS Dashboard</MudNavLink>
+                <MudNavLink Href="pms/details" Icon="@Icons.Material.Filled.FormatListBulleted">View Details</MudNavLink>
+            </MudNavGroup>
+
+            @* --- NETWORK INFRA --- *@
+            <MudNavGroup Title="Network Infra" Icon="@Icons.Material.Filled.SettingsInputComponent" Expanded="false">
+                <MudNavLink Href="network/dashboard" Icon="@Icons.Material.Filled.BarChart">Dashboard</MudNavLink>
+                <MudNavLink Href="network/details" Icon="@Icons.Material.Filled.FormatListBulleted">View Details</MudNavLink>
+            </MudNavGroup>
+
+            @* --- SMS EXPENDITURE --- *@
+            <MudNavGroup Title="SMS Expenditure" Icon="@Icons.Material.Filled.Sms" Expanded="false">
+                <MudNavLink Href="sms/dashboard" Icon="@Icons.Material.Filled.BarChart">Dashboard</MudNavLink>
+                <MudNavLink Href="sms/details" Icon="@Icons.Material.Filled.FormatListBulleted">View Details</MudNavLink>
+            </MudNavGroup>
+
+            @* --- SRIPT REVERTED IN QUARTER - ITSM--- *@
+            @* <MudNavGroup Title="Vendor Contracts" Icon="@Icons.Material.Filled.Handshake" Expanded="false">
+            <MudNavLink Href="vendor/dashboard" Icon="@Icons.Material.Filled.PieChart">Vendor Dashboard</MudNavLink>
+            <MudNavLink Href="vendor/details" Icon="@Icons.Material.Filled.Description">Vendor Details</MudNavLink>
+            </MudNavGroup> *@
+
+            @* --- TECH INFRA ONLINE ISSUES--- *@
+            @* <MudNavGroup Title="Vendor Contracts" Icon="@Icons.Material.Filled.Handshake" Expanded="false">
+            <MudNavLink Href="vendor/dashboard" Icon="@Icons.Material.Filled.PieChart">Vendor Dashboard</MudNavLink>
+            <MudNavLink Href="vendor/details" Icon="@Icons.Material.Filled.Description">Vendor Details</MudNavLink>
+            </MudNavGroup> *@
+
+            @* --- SOCIAL MEDIA--- *@
+            <MudNavGroup Title="Social Media" Icon="@Icons.Material.Filled.Public" Expanded="false">
+                <MudNavLink Href="socialmedia/dashboard" Icon="@Icons.Material.Filled.BarChart">Dashboard</MudNavLink>
+                <MudNavLink Href="socialmedia/details" Icon="@Icons.Material.Filled.FormatListBulleted">View Details</MudNavLink>
+            </MudNavGroup>
+
+            @* --- HYPERAUTOMATION--- *@
+            <MudNavGroup Title="Hyperautomation" Icon="@Icons.Material.Filled.AutoFixHigh" Expanded="false">
+                <MudNavLink Href="hyperautomation/dashboard" Icon="@Icons.Material.Filled.Analytics">Dashboard</MudNavLink>
+                <MudNavLink Href="hyperautomation/details" Icon="@Icons.Material.Filled.FormatListBulleted">Process Details</MudNavLink>
+            </MudNavGroup>
+
+        </MudNavMenu>
+    </nav>
+</div>

@@ -1,0 +1,76 @@
+﻿@page "/vendor/dashboard"
+@using DIT_DIARY_PORTAL.Interfaces
+@using DIT_DIARY_PORTAL.Models.DTO
+@inject IVendorService VendorService
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    <MudText Typo="Typo.h4" Class="mb-6" Style="font-weight: bold;">Vendor Analytics Dashboard</MudText>
+
+    @* --- KPI CARDS --- *@
+    <MudGrid Class="mb-6">
+        <MudItem xs="12" sm="4">
+            <MudPaper Class="pa-4 rounded-xl" Style="background: #e3f2fd; border-bottom: 5px solid #1976d2;" Elevation="3">
+                <MudText Typo="Typo.subtitle2">Total FMS Cost</MudText>
+                <MudText Typo="Typo.h4"><b>₹ @_stats.TotalFmsCost.ToString("N2") Cr</b></MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <MudPaper Class="pa-4 rounded-xl" Style="background: #e8f5e9; border-bottom: 5px solid #2e7d32;" Elevation="3">
+                <MudText Typo="Typo.subtitle2">Total AMC Cost</MudText>
+                <MudText Typo="Typo.h4" Color="Color.Success"><b>₹ @_stats.TotalAmcCost.ToString("N2") Cr</b></MudText>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <MudPaper Class="pa-4 rounded-xl" Style="background: #fff3e0; border-bottom: 5px solid #ef6c00;" Elevation="3">
+                <MudText Typo="Typo.subtitle2">Total ATS Cost</MudText>
+                <MudText Typo="Typo.h4" Style="color: #ef6c00;"><b>₹ @_stats.TotalAtcCost.ToString("N2") Cr</b></MudText>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    @* --- CHARTS WITH CSS OVERRIDE --- *@
+    <div class="custom-chart-colors">
+        <MudGrid>
+            <MudItem xs="12" md="4">
+                <MudPaper Class="pa-6 rounded-lg d-flex flex-column align-center" Elevation="3">
+                    <MudText Typo="Typo.h6" Class="mb-4"><b>FMS Cost by Vendor</b></MudText>
+                    @if (_stats.FmsPieData.Length > 0)
+                    {
+                        <MudChart ChartType="ChartType.Pie" InputData="@_stats.FmsPieData" InputLabels="@_stats.FmsPieLabels" Width="250px" Height="250px" />
+                    }
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12" md="4">
+                <MudPaper Class="pa-6 rounded-lg d-flex flex-column align-center" Elevation="3">
+                    <MudText Typo="Typo.h6" Class="mb-4"><b>AMC Cost by Vendor</b></MudText>
+                    @if (_stats.AmcPieData.Length > 0)
+                    {
+                        <MudChart ChartType="ChartType.Pie" InputData="@_stats.AmcPieData" InputLabels="@_stats.AmcPieLabels" Width="250px" Height="250px" />
+                    }
+                </MudPaper>
+            </MudItem>
+
+            <MudItem xs="12" md="4">
+                <MudPaper Class="pa-6 rounded-lg d-flex flex-column align-center" Elevation="3">
+                    <MudText Typo="Typo.h6" Class="mb-4"><b>ATS Cost by Vendor</b></MudText>
+                    @if (_stats.AtsPieData.Length > 0)
+                    {
+                        <MudChart ChartType="ChartType.Pie" InputData="@_stats.AtsPieData" InputLabels="@_stats.AtsPieLabels" Width="250px" Height="250px" />
+                    }
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    </div>
+</MudContainer>
+
+@code {
+    private VendorDashboardStats _stats = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var fms = await VendorService.GetFmsDetailsAsync();
+        var amc = await VendorService.GetAmcAtsAsync();
+        _stats = VendorService.GetDashboardStats(fms, amc, "");
+    }
+}

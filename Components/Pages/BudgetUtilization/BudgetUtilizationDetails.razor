@@ -1,0 +1,316 @@
+﻿@page "/budget/details"
+@using DIT_DIARY_PORTAL.Models.DTO
+@using DIT_DIARY_PORTAL.Models.Entities
+@using DIT_DIARY_PORTAL.Interfaces
+@inject IBudgetService BudgetService
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+
+<style>
+    .selected-card {
+        border: 2px solid var(--mud-palette-primary) !important;
+        background-color: #fcfcfc !important;
+    }
+
+    .budget-card-header {
+        cursor: pointer;
+        border: 2px solid var(--mud-palette-lines-default);
+        background-color: white;
+        border-radius: 8px;
+        height: 80px !important;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        transition: all 0.2s ease-in-out;
+    }
+
+    .sno-col {
+        width: 60px !important;
+        text-align: center;
+        font-weight: bold;
+    }
+
+    .util-bold {
+        font-weight: 700;
+        color: var(--mud-palette-primary);
+    }
+
+    .full-width-container {
+        max-width: 100% !important;
+        padding: 16px;
+    }
+</style>
+
+<MudContainer Class="full-width-container mt-2">
+    @* --- HEADER --- *@
+    <MudPaper Class="pa-4 mb-3" Elevation="3" Style="border-radius: 8px;">
+        <MudGrid AlignItems="AlignItems.Center">
+            <MudItem xs="12" sm="4">
+                <MudText Typo="Typo.h5" Color="Color.Primary"><b>Budget Utilization Tracking</b></MudText>
+            </MudItem>
+            <MudItem xs="12" sm="8" Class="d-flex flex-column align-end">
+                <div style="width: 150px;">
+                    <MudSelect T="string" Label="FY" Value="@GetCurrentFy()" ValueChanged="@(v => OnFilterChanged("FY", v))" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense">
+                        <MudSelectItem Value="@("All")">All Years</MudSelectItem>
+                        @foreach (var fy in _availableFys)
+                        {
+                            <MudSelectItem Value="@fy">@fy</MudSelectItem>
+                        }
+                    </MudSelect>
+                </div>
+                @if (GetCurrentFy() != "All")
+                {
+                    var latest = GetLatestMonthInDb(GetCurrentFy());
+                    if (!string.IsNullOrEmpty(latest))
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Info" Class="mt-1">
+                            <b>Budget Utilization Upto:</b> @latest
+                        </MudText>
+                    }
+                }
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @* --- SUMMARY TOGGLE CARDS --- *@
+    <MudGrid Spacing="3" Class="mb-3">
+        <MudItem xs="12" md="6">
+            <MudPaper Class="@GetCardClass("Capital")" Elevation="2" @onclick="@(() => SetView("Capital"))">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="pa-4">
+                    <MudStack Spacing="0">
+                        @* Label is now at the top *@
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">CAPITAL EXPENDITURE</MudText>
+                        <MudText Typo="Typo.h4"><b>@GetTotalUtilized("Capital").ToString("N2")</b> <small>Cr.</small></MudText>
+                    </MudStack>
+                    <MudIcon Icon="@Icons.Material.Filled.AccountBalance" Size="Size.Large" Color="@(_currentView == "Capital" ? Color.Primary : Color.Default)" />
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+        <MudItem xs="12" md="6">
+            <MudPaper Class="@GetCardClass("Revenue")" Elevation="2" @onclick="@(() => SetView("Revenue"))">
+                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="pa-4">
+                    <MudStack Spacing="0">
+                        @* Label is now at the top *@
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">REVENUE EXPENDITURE</MudText>
+                        <MudText Typo="Typo.h4"><b>@GetTotalUtilized("Revenue").ToString("N2")</b> <small>Cr.</small></MudText>
+                    </MudStack>
+                    <MudIcon Icon="@Icons.Material.Filled.TrendingUp" Size="Size.Large" Color="@(_currentView == "Revenue" ? Color.Primary : Color.Default)" />
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    @* --- FILTER & ACTION BAR --- *@
+    <MudPaper Elevation="3" Class="pa-4 mb-3" Style="border-radius: 8px;">
+        <MudGrid AlignItems="AlignItems.Center" Spacing="2">
+            <MudItem xs="12" sm="4">
+                <MudSelect T="string" Label="Section" Value="@GetCurrentSection()" ValueChanged="@(v => OnFilterChanged("Section", v))" Variant="Variant.Outlined" Dense="true">
+                    <MudSelectItem Value="@("All")">All Sections</MudSelectItem>
+                    @foreach (var s in GetFilteredSectionsFromDb(_currentView))
+                    {
+                        <MudSelectItem Value="@s">@s</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="3">
+                <MudSelect T="string" Label="Month" Value="@GetCurrentMonth()" ValueChanged="@(v => OnFilterChanged("Month", v))" Variant="Variant.Outlined" Dense="true">
+                    <MudSelectItem Value="@("All")">All Months</MudSelectItem>
+                    @foreach (var m in _months)
+                    {
+                        <MudSelectItem Value="@m">@m</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="5" Class="d-flex justify-end align-center gap-2">
+                <MudIconButton Icon="@Icons.Material.Filled.RestartAlt" Color="Color.Error" Variant="Variant.Filled" Size="Size.Medium" OnClick="ResetFilters" Title="Reset" />
+                <MudIconButton Icon="@Icons.Material.Filled.FileDownload" Color="Color.Tertiary" Variant="Variant.Filled" Size="Size.Medium" OnClick="ExportCurrentData" Title="Export" />
+                <MudIconButton Icon="@Icons.Material.Filled.Description" Color="Color.Warning" Variant="Variant.Filled" Size="Size.Medium" OnClick="DownloadSampleExcel" Title="Template" />
+                <MudFileUpload T="IBrowserFile" OnFilesChanged="UploadExcelFile" Accept=".xlsx">
+                    <ActivatorContent>
+                        <MudIconButton Icon="@Icons.Material.Filled.FileUpload" Color="Color.Info" Variant="Variant.Filled" Size="Size.Medium" Title="Upload" />
+                    </ActivatorContent>
+                </MudFileUpload>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @* --- DATA TABLE --- *@
+    <MudTable @ref="_tableRef" Items="@GetFilteredList(_currentView)" Hover="true" Striped="true" FixedHeader="true" Height="500px" Dense="true" CanCancelEdit="true" RowEditCommit="HandleRowEditCommit">
+        <HeaderContent>
+            <MudTh Class="sno-col">S.No</MudTh>
+            <MudTh>Section</MudTh>
+            <MudTh>Project Name</MudTh>
+            <MudTh>Total Allotted</MudTh>
+            @if (_currentView == "Capital")
+            {
+                <MudTh>Fresh</MudTh>
+                <MudTh>Spillover</MudTh>
+            }
+            <MudTh>Utilized</MudTh>
+            <MudTh Style="width: 160px;">Util %</MudTh>
+            <MudTh Style="width: 70px;">Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd Class="sno-col">@(GetFilteredList(_currentView).ToList().IndexOf(context) + 1)</MudTd>
+            <MudTd>@context.SECTION</MudTd>
+            <MudTd>@context.PROJECT_NAME</MudTd>
+            <MudTd>@(((context.FRESH_BUDGET ?? 0) + (context.SPILL_OVER_BUDGET ?? 0)).ToString("N2"))</MudTd>
+            @if (_currentView == "Capital")
+            {
+                <MudTd>@context.FRESH_BUDGET?.ToString("N2")</MudTd>
+                <MudTd>@context.SPILL_OVER_BUDGET?.ToString("N2")</MudTd>
+            }
+            <MudTd Class="util-bold">@context.ACTUAL_BUDGET?.ToString("N2")</MudTd>
+            <MudTd>
+                @{
+                    var p = GetUtilizationPercentage(context.ACTUAL_BUDGET, (context.FRESH_BUDGET ?? 0) + (context.SPILL_OVER_BUDGET ?? 0));
+                }
+                <MudProgressLinear Color="Color.Primary" Value="@(Convert.ToDouble(p))" Class="my-1" />
+                <b>@p%</b>
+            </MudTd>
+            <MudTd>
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" OnClick="@(() => _tableRef.SetEditingItem(context))" />
+            </MudTd>
+        </RowTemplate>
+        <RowEditingTemplate>
+            <MudTd Class="sno-col">@(GetFilteredList(_currentView).ToList().IndexOf(context) + 1)</MudTd>
+            <MudTd>@context.SECTION</MudTd>
+            <MudTd>@context.PROJECT_NAME</MudTd>
+            <MudTd>@(((context.FRESH_BUDGET ?? 0) + (context.SPILL_OVER_BUDGET ?? 0)).ToString("N2"))</MudTd>
+            @if (_currentView == "Capital")
+            {
+                <MudTd>@context.FRESH_BUDGET?.ToString("N2")</MudTd>
+                <MudTd>@context.SPILL_OVER_BUDGET?.ToString("N2")</MudTd>
+            }
+            <MudTd><MudNumericField @bind-Value="@context.ACTUAL_BUDGET" HideSpinButtons="true" Margin="Margin.Dense" Variant="Variant.Outlined" /></MudTd>
+            <MudTd>
+                @{
+                    var p2 = GetUtilizationPercentage(context.ACTUAL_BUDGET, (context.FRESH_BUDGET ?? 0) + (context.SPILL_OVER_BUDGET ?? 0));
+                }
+                <MudProgressLinear Color="Color.Primary" Value="@(Convert.ToDouble(p2))" Class="my-1" />
+                <b>@p2%</b>
+            </MudTd>
+            <MudTd></MudTd>
+        </RowEditingTemplate>
+        <PagerContent>
+            <MudTablePager PageSizeOptions="new int[] { 10, 25, 50, 100 }" />
+        </PagerContent>
+    </MudTable>
+</MudContainer>
+
+@code {
+    private MudTable<BudgetUtilization> _tableRef = null!;
+    private List<BudgetUtilization> _allData = new();
+    private string _currentView = "Capital";
+    private List<string> _availableFys = new();
+
+    private string _capFy = "", _capMonth = "All", _capSection = "All";
+    private string _revFy = "", _revMonth = "All", _revSection = "All";
+
+    private readonly List<string> _months = new() { "April", "May", "June", "July", "August", "September", "October", "November", "December", "January", "February", "March" };
+
+    protected override async Task OnInitializedAsync()
+    {
+        GenerateFinancialYears();
+        await LoadInitialData();
+        SetDynamicDefaults();
+    }
+
+    private void GenerateFinancialYears() { for (int i = 0; i < 5; i++) { int y = 2025 - i; _availableFys.Add($"{y}-{(y + 1).ToString().Substring(2)}"); } }
+
+    private async Task LoadInitialData() { _allData = await BudgetService.GetBudgetUtilizationsAsync(); }
+
+    private void SetDynamicDefaults()
+    {
+        if (_allData.Any())
+        {
+            var latestFy = _allData.Max(x => x.FINANCIAL_YEAR) ?? "2025-26";
+            _capFy = _revFy = latestFy;
+            var latestMonth = GetLatestMonthInDb(latestFy);
+            if (!string.IsNullOrEmpty(latestMonth)) { _capMonth = _revMonth = latestMonth; }
+        }
+        else
+        {
+            _capFy = _revFy = "2025-26";
+        }
+    }
+
+    private string GetCurrentFy() => _currentView == "Capital" ? _capFy : _revFy;
+    private string GetCurrentMonth() => _currentView == "Capital" ? _capMonth : _revMonth;
+    private string GetCurrentSection() => _currentView == "Capital" ? _capSection : _revSection;
+
+    private List<string> GetFilteredSectionsFromDb(string type) => _allData.Where(x => x.BUDGET_TYPE == type && !string.IsNullOrEmpty(x.SECTION)).Select(x => x.SECTION!).Distinct().OrderBy(x => x).ToList();
+
+    private void OnFilterChanged(string type, string val)
+    {
+        if (_currentView == "Capital")
+        {
+            if (type == "FY") _capFy = val; else if (type == "Month") _capMonth = val; else if (type == "Section") _capSection = val;
+        }
+        else
+        {
+            if (type == "FY") _revFy = val; else if (type == "Month") _revMonth = val; else if (type == "Section") _revSection = val;
+        }
+    }
+
+    private void ResetFilters() { SetDynamicDefaults(); _capSection = _revSection = "All"; }
+
+    private string GetLatestMonthInDb(string fy)
+    {
+        var monthsWithData = _allData.Where(x => x.FINANCIAL_YEAR == fy && (x.ACTUAL_BUDGET > 0)).Select(x => x.MONTH).Distinct().ToList();
+        return _months.Where(m => monthsWithData.Contains(m)).LastOrDefault() ?? "";
+    }
+
+    private IEnumerable<BudgetUtilization> GetFilteredList(string type)
+    {
+        var data = _allData.Where(x => x.BUDGET_TYPE == type);
+        var fy = GetCurrentFy();
+        var mo = GetCurrentMonth();
+        var se = GetCurrentSection();
+
+        if (fy != "All") data = data.Where(x => x.FINANCIAL_YEAR == fy);
+        if (mo != "All") data = data.Where(x => x.MONTH == mo);
+        if (se != "All") data = data.Where(x => x.SECTION == se);
+
+        return data.OrderBy(x => x.SECTION).ThenBy(x => x.PROJECT_NAME).ToList();
+    }
+
+    private void SetView(string view) { _currentView = view; }
+    private string GetCardClass(string view) => _currentView == view ? "pa-1 budget-card-header selected-card" : "pa-1 budget-card-header";
+    private string GetUtilizationPercentage(decimal? actual, decimal total) => total <= 0 || !actual.HasValue ? "0.00" : (actual.Value / total * 100).ToString("F2");
+    private decimal GetTotalUtilized(string type)
+    {
+        var fy = type == "Capital" ? _capFy : _revFy;
+        return _allData.Where(x => x.BUDGET_TYPE == type && (fy == "All" || x.FINANCIAL_YEAR == fy)).Sum(x => x.ACTUAL_BUDGET ?? 0);
+    }
+
+    private async void HandleRowEditCommit(object element)
+    {
+        if (element is BudgetUtilization item)
+        {
+            await BudgetService.UpdateBudgetAsync(item);
+            await LoadInitialData();
+            Snackbar.Add("Updated Successfully", Severity.Success);
+            StateHasChanged();
+        }
+    }
+
+    private async Task ExportCurrentData()
+    {
+        var bytes = BudgetService.ExportToExcel(GetFilteredList(_currentView).ToList());
+        await JS.InvokeVoidAsync("downloadFile", $"Export_{_currentView}.xlsx", Convert.ToBase64String(bytes));
+    }
+
+    private async Task DownloadSampleExcel()
+    {
+        var bytes = BudgetService.GenerateSampleExcel();
+        await JS.InvokeVoidAsync("downloadFile", "Budget_Template.xlsx", Convert.ToBase64String(bytes));
+    }
+
+    private async Task UploadExcelFile(InputFileChangeEventArgs e)
+    {
+        using var stream = e.File.OpenReadStream(10 * 1024 * 1024);
+        var res = await BudgetService.UploadBudgetExcelAsync(stream);
+        if (res > 0) { await LoadInitialData(); Snackbar.Add("Imported Successfully", Severity.Success); }
+    }
+}

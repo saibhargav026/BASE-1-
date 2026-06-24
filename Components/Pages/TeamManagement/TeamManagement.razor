@@ -1,0 +1,236 @@
+﻿@page "/teammanagement"
+@using DIT_DIARY_PORTAL.Models.Entities
+@using DIT_DIARY_PORTAL.Interfaces
+@rendermode InteractiveServer
+@inject ITeamManagementService TeamService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-6">
+    <div class="d-flex justify-space-between align-center mb-6">
+        <MudText Typo="Typo.h4"><b>Team Management</b></MudText>
+        <MudButton Variant="Variant.Filled"
+                   Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.Add"
+                   OnClick="OnAddClicked"
+                   Size="Size.Large">
+            Add New @_currentView
+        </MudButton>
+    </div>
+
+    @* --- DASHBOARD SELECTION CARDS --- *@
+    <MudGrid>
+        @* Department Summary Card *@
+        <MudItem xs="12" md="4">
+            <MudPaper Class="@GetCardClass("Department")" Elevation="4" @onclick="@(() => SetView("Department"))">
+                <MudIcon Icon="@Icons.Material.Filled.Business" Size="Size.Large" Color="Color.Primary" />
+                <div class="ml-4">
+                    <MudText Typo="Typo.h6">Departments</MudText>
+                    <MudText Typo="Typo.body2">@_departments.Count Total Units</MudText>
+                </div>
+            </MudPaper>
+        </MudItem>
+
+        @* Section Summary Card *@
+        <MudItem xs="12" md="4">
+            <MudPaper Class="@GetCardClass("Section")" Elevation="4" @onclick="@(() => SetView("Section"))">
+                <MudIcon Icon="@Icons.Material.Filled.AccountTree" Size="Size.Large" Color="Color.Secondary" />
+                <div class="ml-4">
+                    <MudText Typo="Typo.h6">Sections</MudText>
+                    <MudText Typo="Typo.body2">@_sections.Count Managed Sub-units</MudText>
+                </div>
+            </MudPaper>
+        </MudItem>
+
+        @* Employee Summary Card *@
+        <MudItem xs="12" md="4">
+            <MudPaper Class="@GetCardClass("Employee")" Elevation="4" @onclick="@(() => SetView("Employee"))">
+                <MudIcon Icon="@Icons.Material.Filled.People" Size="Size.Large" Color="Color.Info" />
+                <div class="ml-4">
+                    <MudText Typo="Typo.h6">Employees</MudText>
+                    <MudText Typo="Typo.body2">@_employees.Count Registered Personnel</MudText>
+                </div>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    @* --- DYNAMIC DATA TABLES --- *@
+    <MudPaper Class="pa-4 mt-8" Elevation="3" Style="border-radius: 12px;">
+        @if (_loading)
+        {
+            <div class="d-flex justify-center pa-10">
+                <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+            </div>
+        }
+        else
+        {
+            @if (_currentView == "Department")
+            {
+                <MudTable Items="@_departments" Hover="true" Striped="true" Elevation="0" Height="400px" FixedHeader="true">
+                    <HeaderContent>
+                        <MudTh>ID</MudTh>
+                        <MudTh>Name</MudTh>
+                        <MudTh>Head of Department</MudTh>
+                        <MudTh Style="text-align:right">Actions</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd>@context.DEPT_ID</MudTd>
+                        <MudTd><b>@context.DEPT_NAME</b></MudTd>
+                        <MudTd>@context.DEPT_HEAD</MudTd>
+                        <MudTd Style="text-align:right">
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Primary" OnClick="@(() => OnEditClicked(context))" />
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="@(() => OnDeleteClicked(context))" />
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+            else if (_currentView == "Section")
+            {
+                <MudTable Items="@_sections" Hover="true" Striped="true" Elevation="0" Height="400px" FixedHeader="true">
+                    <HeaderContent>
+                        <MudTh>Section Name</MudTh>
+                        <MudTh>Team Lead</MudTh>
+                        <MudTh>Department</MudTh>
+                        <MudTh>Authority (DGM/GM)</MudTh>
+                        <MudTh Style="text-align:right">Actions</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd><b>@context.NAME</b></MudTd>
+                        <MudTd>@context.TEAM_LEAD</MudTd>
+                        <MudTd>@context.Department?.DEPT_NAME</MudTd>
+                        <MudTd>@($"{context.DGM} / {context.GM}")</MudTd>
+                        <MudTd Style="text-align:right">
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Primary" OnClick="@(() => OnEditClicked(context))" />
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="@(() => OnDeleteClicked(context))" />
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+            else if (_currentView == "Employee")
+            {
+                <MudTable Items="@_employees" Hover="true" Striped="true" Elevation="0" Height="400px" FixedHeader="true">
+                    <HeaderContent>
+                        <MudTh>PF Number</MudTh>
+                        <MudTh>Section</MudTh>
+                        <MudTh>Department</MudTh>
+                        <MudTh Style="text-align:right">Actions</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd><b>@context.PF_NO</b></MudTd>
+                        <MudTd>@context.Section?.NAME</MudTd>
+                        <MudTd>@context.Section?.Department?.DEPT_NAME</MudTd>
+                        <MudTd Style="text-align:right">
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Primary" OnClick="@(() => OnEditClicked(context))" />
+                            <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" OnClick="@(() => OnDeleteClicked(context))" />
+                        </MudTd>
+                    </RowTemplate>
+                </MudTable>
+            }
+        }
+    </MudPaper>
+</MudContainer>
+
+<style>
+    .selection-card {
+        padding: 24px;
+        display: flex;
+        align-items: center;
+        cursor: pointer;
+        border-radius: 12px;
+        transition: all 0.2s ease;
+        background-color: white;
+    }
+
+    .selection-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 6px 12px rgba(0,0,0,0.1);
+    }
+</style>
+
+@code {
+    private string _currentView = "Department";
+    private bool _loading = true;
+    private List<Department> _departments = new();
+    private List<Section> _sections = new();
+    private List<EmployeeMaster> _employees = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _loading = true;
+        try
+        {
+            _departments = await TeamService.GetDepartmentsAsync();
+            _sections = await TeamService.GetSectionsAsync();
+            _employees = await TeamService.GetEmployeesAsync();
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task OnAddClicked()
+    {
+        var parameters = new DialogParameters { ["EntityType"] = _currentView, ["IsNew"] = true };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true };
+        
+        var dialog = await DialogService.ShowAsync<TeamEntryDialog>($"Create New {_currentView}", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled && result.Data != null)
+        {
+            await TeamService.AddEntityAsync(result.Data);
+            await LoadData();
+            Snackbar.Add($"{_currentView} created successfully", Severity.Success);
+        }
+    }
+
+    private async Task OnEditClicked(object entity)
+    {
+        var parameters = new DialogParameters { ["EntityType"] = _currentView, ["EntityData"] = entity, ["IsNew"] = false };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true };
+
+        var dialog = await DialogService.ShowAsync<TeamEntryDialog>($"Edit {_currentView}", parameters, options);
+        var result = await dialog.Result;
+
+        if (!result.Canceled && result.Data != null)
+        {
+            await TeamService.UpdateEntityAsync(result.Data);
+            await LoadData();
+            Snackbar.Add("Changes saved successfully", Severity.Success);
+        }
+    }
+
+    private async Task OnDeleteClicked(object entity)
+    {
+        var confirm = await DialogService.ShowMessageBox("Warning",
+            "Are you sure you want to delete this record? This action cannot be undone.",
+            yesText: "Delete", cancelText: "Cancel");
+
+        if (confirm == true)
+        {
+            try
+            {
+                await TeamService.DeleteEntityAsync(entity);
+                await LoadData();
+                Snackbar.Add("Deleted successfully", Severity.Info);
+            }
+            catch (Exception)
+            {
+                Snackbar.Add("Error: This record might be linked to other data.", Severity.Error);
+            }
+        }
+    }
+
+    private void SetView(string view) => _currentView = view;
+
+    private string GetCardClass(string view) =>
+        _currentView == view
+        ? "selection-card mud-alert-info border-2 border-solid mud-border-primary"
+        : "selection-card border-2 border-solid mud-border-lines-default";
+}

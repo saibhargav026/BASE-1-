@@ -1,0 +1,202 @@
+﻿@page "/socialmedia/details"
+@using DIT_DIARY_PORTAL.Interfaces
+@using DIT_DIARY_PORTAL.Models.Entities
+@using System.Net
+@inject ISocialMediaService SocialMediaService
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    <MudText Typo="Typo.h4" Class="mb-6">Social Media Details</MudText>
+
+    <MudPaper Class="pa-4 mb-6" Elevation="2">
+        <MudGrid AlignItems="AlignItems.Center">
+            @* Search and Filters *@
+            <MudItem xs="12" sm="3">
+                <MudTextField @bind-Value="_searchString" Label="Search Reported By..." Variant="Variant.Outlined" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true" Margin="Margin.Dense" />
+            </MudItem>
+            <MudItem xs="12" sm="2">
+                <MudSelect T="string" Label="Status" @bind-Value="_selectedStatus" Variant="Variant.Outlined" Margin="Margin.Dense">
+                    <MudSelectItem Value="@("All")">All Statuses</MudSelectItem>
+                    <MudSelectItem Value="@("Resolved")">Resolved</MudSelectItem>
+                    <MudSelectItem Value="@("Pending")">Pending</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="2">
+                <MudSelect T="string" Label="Department" @bind-Value="_selectedDept" Variant="Variant.Outlined" Margin="Margin.Dense">
+                    <MudSelectItem Value="@("All")">All Departments</MudSelectItem>
+                    @if (_departments != null)
+                    {
+                        @foreach (var dept in _departments)
+                        {
+                            <MudSelectItem Value="@dept">@dept</MudSelectItem>
+                        }
+                    }
+                </MudSelect>
+            </MudItem>
+
+            @* Buttons Section (Network Infra Style) *@
+            <MudItem xs="12" sm="5" Class="d-flex align-center justify-end gap-2">
+                <MudTooltip Text="Download Sample Template">
+                    <MudIconButton Icon="@Icons.Material.Filled.Description" Color="Color.Warning" Variant="Variant.Filled" OnClick="DownloadSampleExcel" />
+                </MudTooltip>
+
+                <MudTooltip Text="Upload Excel Data">
+                    <MudFileUpload T="IBrowserFile" FilesChanged="UploadExcel" Accept=".xlsx">
+                        <ActivatorContent>
+                            <MudIconButton Icon="@Icons.Material.Filled.FileUpload" Color="Color.Info" Variant="Variant.Filled" />
+                        </ActivatorContent>
+                    </MudFileUpload>
+                </MudTooltip>
+
+                <MudTooltip Text="Download Full Report">
+                    <MudIconButton Icon="@Icons.Material.Filled.FileDownload" Color="Color.Success" Variant="Variant.Filled" OnClick="ExportToExcel" />
+                </MudTooltip>
+
+                <MudIconButton Icon="@Icons.Material.Filled.FilterAltOff" Color="Color.Error" Variant="Variant.Filled" OnClick="ResetFilters" />
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @* --- DATA TABLE --- *@
+    <MudTable Items="@FilteredPosts" Hover="true" Striped="true" FixedHeader="true" Height="600px" RowsPerPage="20" Dense="true" Loading="@_isLoading">
+        <HeaderContent>
+            <MudTh Style="width: 300px;">Issue Reported</MudTh>
+            <MudTh>Reported By</MudTh>
+            <MudTh>Reported Date</MudTh>
+            <MudTh>Pendency At</MudTh>
+            <MudTh>Status</MudTh>
+            <MudTh>Pendency Since</MudTh>
+            <MudTh>Team Response</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Issue Reported">
+                <MudTooltip Text="@context.ISSUE_REPORTED">
+                    <MudText Typo="Typo.body2" Style="max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                        @(context.ISSUE_REPORTED ?? "N/A")
+                    </MudText>
+                </MudTooltip>
+            </MudTd>
+            <MudTd DataLabel="Reported By">@context.POSTED_BY</MudTd>
+            <MudTd DataLabel="Date">@context.DATE_POSTED?.ToString("dd-MM-yyyy")</MudTd>
+            <MudTd DataLabel="Dept">@context.DEPARTMENT</MudTd>
+            <MudTd DataLabel="Status">
+                <MudChip T="string" Color="@(context.STATUS == "Resolved" ? Color.Success : Color.Warning)" Size="Size.Small">@context.STATUS</MudChip>
+            </MudTd>
+            <MudTd DataLabel="Pendency">
+                @{
+                    if (context.STATUS != "Resolved" && context.SHARED_WITH_TEAM_ON.HasValue)
+                    {
+                        var days = (DateTime.Now - context.SHARED_WITH_TEAM_ON.Value).Days;
+                        Color dColor = days switch { <= 2 => Color.Success, <= 5 => Color.Warning, _ => Color.Error };
+                        <MudText Typo="Typo.body2" Color="@dColor"><b>@days Days</b></MudText>
+                    }
+                    else if (context.STATUS == "Resolved")
+                    {
+
+                        <MudText Typo="Typo.body2" Color="Color.Info">0 Days</MudText>
+                    }
+                    else
+                    {
+
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">Not Shared</MudText>
+                    }
+                }
+            </MudTd>
+            <MudTd DataLabel="Response">@context.TEAM_RESPONSE</MudTd>
+        </RowTemplate>
+        <PagerContent><MudTablePager /></PagerContent>
+    </MudTable>
+</MudContainer>
+
+@code {
+    private List<SocialMedia> _allPosts = new();
+    private List<string> _departments = new();
+    private string _searchString = "";
+    private string _selectedStatus = "All";
+    private string _selectedDept = "All";
+    private bool _isLoading = true;
+  
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        _isLoading = true;
+        try
+        {
+            _allPosts = await SocialMediaService.GetAllPostsAsync();
+            if (_allPosts != null)
+            {
+                _departments = _allPosts
+                    .Where(x => !string.IsNullOrEmpty(x.DEPARTMENT))
+                    .Select(x => x.DEPARTMENT)
+                    .Distinct()
+                    .OrderBy(x => x)
+                    .ToList();
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add("Error loading data: " + ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private IEnumerable<SocialMedia> FilteredPosts => (_allPosts ?? new List<SocialMedia>()).Where(post =>
+    {
+        bool matchesSearch = string.IsNullOrWhiteSpace(_searchString) ||
+                            (post.POSTED_BY?.Contains(_searchString, StringComparison.OrdinalIgnoreCase) ?? false);
+        bool matchesStatus = _selectedStatus == "All" || post.STATUS == _selectedStatus;
+        bool matchesDept = _selectedDept == "All" || post.DEPARTMENT == _selectedDept;
+        return matchesSearch && matchesStatus && matchesDept;
+    });
+
+    private void ResetFilters() { _searchString = ""; _selectedStatus = "All"; _selectedDept = "All"; }
+
+    private async Task DownloadSampleExcel()
+    {
+        var fileBytes = SocialMediaService.GenerateSocialMediaSampleExcel();
+        await JS.InvokeVoidAsync("downloadFile", "SocialMedia_Template.xlsx", Convert.ToBase64String(fileBytes));
+    }
+
+    private async Task UploadExcel(IBrowserFile file)
+    {
+        if (file == null) return;
+        _isLoading = true;
+        try
+        {
+            using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+            var result = await SocialMediaService.UploadSocialMediaExcelAsync(stream);
+            if (result.SuccessCount > 0)
+            {
+                Snackbar.Add($"Uploaded {result.SuccessCount} records.", Severity.Success);
+                await LoadData();
+            }
+            else Snackbar.Add("Import Error: " + result.ErrorMessage, Severity.Error);
+        }
+        catch (Exception ex) { Snackbar.Add("Upload failed: " + ex.Message, Severity.Error); }
+        finally { _isLoading = false; }
+    }
+
+    private async Task ExportToExcel()
+    {
+        var html = new System.Text.StringBuilder();
+        html.AppendLine("<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:x='urn:schemas-microsoft-com:office:excel'>");
+        html.AppendLine("<head><meta charset='utf-8'><style>th { font-weight: bold; background-color: #f2f2f2; border: 1px solid black; } td { border: 1px solid black; }</style></head><body><table>");
+        html.AppendLine("<thead><tr><th>Issue Reported</th><th>Reported By</th><th>Reported Date</th><th>Pendency At</th><th>Status</th><th>Pendency Since</th><th>Team Response</th></tr></thead><tbody>");
+
+        foreach (var item in FilteredPosts)
+        {
+            string pDays = item.STATUS == "Resolved" ? "0 Days" : (item.SHARED_WITH_TEAM_ON.HasValue ? (DateTime.Now - item.SHARED_WITH_TEAM_ON.Value).Days + " Days" : "Not Shared");
+            html.AppendLine($"<tr><td>{WebUtility.HtmlEncode(item.ISSUE_REPORTED ?? "")}</td><td>{item.POSTED_BY}</td><td>{item.DATE_POSTED:dd-MM-yyyy}</td><td>{item.DEPARTMENT}</td><td>{item.STATUS}</td><td>{pDays}</td><td>{item.TEAM_RESPONSE}</td></tr>");
+        }
+        html.AppendLine("</tbody></table></body></html>");
+        await JS.InvokeVoidAsync("downloadFile", $"SocialMedia_Report_{DateTime.Now:yyyyMMdd}.xls", Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(html.ToString())));
+    }
+}

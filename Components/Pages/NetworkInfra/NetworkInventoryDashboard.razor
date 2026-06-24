@@ -1,0 +1,102 @@
+﻿@page "/network/dashboard"
+@using DIT_DIARY_PORTAL.Models.DTO
+@using DIT_DIARY_PORTAL.Models.Entities
+@using DIT_DIARY_PORTAL.Interfaces
+@inject INetworkService NetworkService
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    <MudText Typo="Typo.h4" Class="mb-6">Network Infra Dashboard</MudText>
+
+    <MudGrid Justify="Justify.Center" Class="mb-8">
+        @* Primary Link Providers Chart *@
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-6 d-flex flex-column align-center" Elevation="3" Style="border-radius: 12px; height: 400px;">
+                <MudText Typo="Typo.h6" Color="Color.Secondary" Class="mb-4"><b>Primary Link Providers</b></MudText>
+                @if (_stats.PrimaryPieData.Length > 0)
+                {
+                    <MudChart ChartType="ChartType.Pie" InputData="@_stats.PrimaryPieData" InputLabels="@_stats.PrimaryPieLabels" Width="250px" Height="250px" />
+                }
+                else
+                {
+                    <MudProgressCircular Color="Color.Secondary" Indeterminate="true" />
+                }
+            </MudPaper>
+        </MudItem>
+
+        @* Secondary Link Providers Chart *@
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-6 d-flex flex-column align-center" Elevation="3" Style="border-radius: 12px; height: 400px;">
+                <MudText Typo="Typo.h6" Color="Color.Tertiary" Class="mb-4"><b>Secondary Link Providers</b></MudText>
+                @if (_stats.SecondaryPieData.Length > 0)
+                {
+                    <MudChart ChartType="ChartType.Pie" InputData="@_stats.SecondaryPieData" InputLabels="@_stats.SecondaryPieLabels" Width="250px" Height="250px" />
+                }
+                else
+                {
+                    <MudProgressCircular Color="Color.Tertiary" Indeterminate="true" />
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+    @* --- Table: Branches with No Redundancy (Primary Only) --- *@
+    <MudPaper Class="pa-4" Elevation="3" Style="border-radius: 12px;">
+        <MudText Typo="Typo.h6" Color="Color.Error" Class="mb-4 ml-2">
+            <b>Branches with Primary Link Only (Missing Secondary Link)</b>
+        </MudText>
+
+        <MudTable Items="@_primaryOnlyLinks" Hover="true" Striped="true" FixedHeader="true" Height="400px" Dense="true">
+            <HeaderContent>
+                <MudTh>S.No</MudTh>
+                <MudTh>Branch Name</MudTh>
+                <MudTh>SOL ID</MudTh>
+                <MudTh>Primary Provider</MudTh>
+                <MudTh>Bandwidth</MudTh>
+                <MudTh>Link Type</MudTh>
+                <MudTh>Status</MudTh>
+            </HeaderContent>
+            @* Inside RowTemplate section of NetworkInventoryDashboard.razor *@
+            <RowTemplate>
+                <MudTd>@(_primaryOnlyLinks.IndexOf(context) + 1)</MudTd>
+                <MudTd><b>@context.BRANCH_NAME</b></MudTd>
+                <MudTd>@context.SOL_ID</MudTd>
+                <MudTd>@context.PRIMARY_LINK</MudTd>
+                <MudTd>@context.PRIMARY_BANDWIDTH</MudTd>
+
+                @* UPDATED: Points to correct property name *@
+                <MudTd>@context.PRIMARY_LINK_TYPE_MPLS_LL_4G_VSAT</MudTd>
+
+                <MudTd>
+                    <MudChip T="string" Color="Color.Error" Size="Size.Small" Variant="Variant.Filled">No Redundancy</MudChip>
+                </MudTd>
+            </RowTemplate>
+            <NoRecordsContent>
+                <MudText Typo="Typo.body1" Align="Align.Center" Class="pa-4">Excellent! All branches have secondary links.</MudText>
+            </NoRecordsContent>
+            <PagerContent>
+                <MudTablePager />
+            </PagerContent>
+        </MudTable>
+    </MudPaper>
+</MudContainer>
+
+@code {
+    private NetworkDashboardStats _stats = new();
+    private List<NetworkInventory> _allData = new();
+    private List<NetworkInventory> _primaryOnlyLinks = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _allData = await NetworkService.GetNetworkInventoriesAsync();
+        _stats = NetworkService.GetDashboardStats(_allData);
+
+        // Filter logic:
+        // 1. Must have a Primary Link (not null or whitespace)
+        // 2. Must NOT have a Secondary Link (is null or whitespace)
+        _primaryOnlyLinks = _allData
+            .Where(x => !string.IsNullOrWhiteSpace(x.PRIMARY_LINK) &&
+                        string.IsNullOrWhiteSpace(x.SECONDARY_LINK))
+            .OrderBy(x => x.BRANCH_NAME)
+            .ToList();
+    }
+}

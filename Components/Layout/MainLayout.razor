@@ -1,0 +1,23 @@
+﻿@inherits LayoutComponentBase
+<MudLayout>
+    <MudThemeProvider />
+    <MudDialogProvider />
+    <MudSnackbarProvider />
+    <MudPopoverProvider />
+
+    <div class="page">
+        <div class="sidebar">
+            <NavMenu />
+        </div>
+
+        <main>
+            <div class="d-flex justify-center pt-4">
+                <img src="images/Mydiary1.gif" alt="Animation" style="max-height: 100px; width: auto;" />
+            </div>
+            <article class="content px-4">
+                @Body
+            </article>
+        </main>
+    </div>
+</MudLayout>
+@* Move providers to the top level of the layout *@

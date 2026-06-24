@@ -1,0 +1,169 @@
+﻿@page "/audit/dashboard"
+@inject IAuditService AuditService
+@using DIT_DIARY_PORTAL.Models.DTO
+
+<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="mt-4">
+    <MudPaper Class="pa-4 mb-4" Elevation="3">
+        <MudGrid AlignItems="AlignItems.Center">
+            <MudItem xs="12" sm="4">
+                <MudText Typo="Typo.h5" Color="Color.Primary"><b>Audit Overview Dashboard</b></MudText>
+            </MudItem>
+
+            @* --- DROPDOWNS SECTION (Matched to Project Dashboard sizing) --- *@
+            <MudItem xs="12" sm="8" Class="d-flex justify-end gap-4">
+                <div style="width: 200px;">
+                    <MudSelect T="string" Label="Audit Category" Value="@_selectedAuditType"
+                               ValueChanged="OnAuditTypeChanged" Variant="Variant.Outlined" Dense="true">
+                        <MudSelectItem Value="@("RBI Audit")">RBI Audit</MudSelectItem>
+                        <MudSelectItem Value="@("IS Audit")">IS Audit</MudSelectItem>
+                    </MudSelect>
+                </div>
+                <div style="width: 200px;">
+                    <MudSelect T="string" Label="Financial Year" Value="@_selectedFY"
+                               ValueChanged="OnFYChanged" Variant="Variant.Outlined" Dense="true">
+                        @foreach (var fy in _financialYears)
+                        {
+                            <MudSelectItem Value="@fy">@fy</MudSelectItem>
+                        }
+                    </MudSelect>
+                </div>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+
+    @* --- SUMMARY CARDS SECTION --- *@
+    <MudGrid>
+        @if (_selectedAuditType == "RBI Audit")
+        {
+            <MudItem xs="12" md="4">
+                <MudPaper Class="pa-4" Style="background-color: #e3f2fd;" Elevation="3">
+                    <MudText Typo="Typo.subtitle2">TOTAL OBSERVATIONS</MudText>
+                    <MudText Typo="Typo.h4"><b>@_summary.Total</b></MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" md="4">
+                <MudPaper Class="pa-4" Style="background-color: #ffebee;" Elevation="3">
+                    <MudText Typo="Typo.subtitle2">OPEN</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Error"><b>@_summary.Open</b></MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" md="4">
+                <MudPaper Class="pa-4" Style="background-color: #e8f5e9;" Elevation="3">
+                    <MudText Typo="Typo.subtitle2">CLOSED</MudText>
+                    <MudText Typo="Typo.h4" Color="Color.Success"><b>@_summary.Closed</b></MudText>
+                </MudPaper>
+            </MudItem>
+        }
+        else
+        {
+            <MudItem xs="12" md="3">
+                <MudPaper Class="pa-4" Style="background-color: #e3f2fd;" Elevation="3">
+                    <MudText Typo="Typo.subtitle2">TOTAL RECORDS</MudText>
+                    <MudText Typo="Typo.h4"><b>@_summary.Total</b></MudText>
+                </MudPaper>
+            </MudItem>
+            @foreach (var risk in new[] { "HIGH", "MEDIUM", "LOW" })
+{
+    var val = _summary.RiskDistribution
+              .FirstOrDefault(x => x.Label.Equals(risk, StringComparison.OrdinalIgnoreCase))?.Value ?? 0;
+    <MudItem xs="12" md="3">
+        <MudPaper Class="pa-4" Elevation="3">
+            <MudText Typo="Typo.subtitle2">@risk RISK COUNT</MudText>
+            <MudText Typo="Typo.h4" Color="@GetRiskColor(risk)"><b>@val</b></MudText>
+        </MudPaper>
+    </MudItem>
+}
+        }
+    </MudGrid>
+
+    @* --- CHARTS SECTION --- *@
+    <MudGrid Class="mt-6">
+
+        <MudGrid Class="mt-6">
+            @* Existing Pie Chart *@
+            <MudItem xs="12" md="5">
+                <MudPaper Class="pa-6" Elevation="3" Style="height: 450px;">
+                    <MudText Typo="Typo.h6" Class="mb-4">@(_selectedAuditType == "RBI Audit" ? "Status Distribution" : "Risk Distribution")</MudText>
+                    <MudChart ChartType="ChartType.Pie"
+                              InputData="@(_selectedAuditType == "RBI Audit" ? new double[] { _summary.Open, _summary.Closed } : _summary.RiskDistribution.Select(x => x.Value).ToArray())"
+                              InputLabels="@(_selectedAuditType == "RBI Audit" ? new string[] { "Open", "Closed" } : _summary.RiskDistribution.Select(x => x.Label).ToArray())"
+                              Width="250px" Height="250px" />
+                </MudPaper>
+            </MudItem>
+      
+        </MudGrid>
+    </MudGrid>
+</MudContainer>
+
+@code {
+    private string _selectedAuditType = "RBI Audit";
+    private string _selectedFY = "";
+    private List<string> _financialYears = new();
+    private AuditSummaryDto _summary = new();
+    private List<ChartSeries> _barChartSeries = new();
+    private string[] _barChartLabels = Array.Empty<string>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        GenerateFinancialYears();
+        await LoadDashboard();
+    }
+
+    private void GenerateFinancialYears()
+    {
+        int currentYear = DateTime.Now.Year;
+        int currentMonth = DateTime.Now.Month;
+        int startYear = (currentMonth >= 4) ? currentYear : currentYear - 1;
+
+        _selectedFY = $"{startYear}-{((startYear + 1) % 100):D2}";
+
+        for (int i = 0; i < 5; i++)
+        {
+            int year = startYear - i;
+            _financialYears.Add($"{year}-{((year + 1) % 100):D2}");
+        }
+    }
+
+    private async Task OnAuditTypeChanged(string val)
+    {
+        _selectedAuditType = val;
+        await LoadDashboard();
+    }
+
+    private async Task OnFYChanged(string val)
+    {
+        _selectedFY = val;
+        await LoadDashboard();
+    }
+
+    private async Task LoadDashboard()
+    {
+        _summary = await AuditService.GetSummaryByTypeAsync(_selectedAuditType);
+
+        if (_summary.ObservationsByApp != null && _summary.ObservationsByApp.Any())
+        {
+            _barChartLabels = _summary.ObservationsByApp.Select(x => x.Label).ToArray();
+            _barChartSeries = new List<ChartSeries>
+            {
+                new ChartSeries
+                {
+                    Name = _selectedAuditType == "RBI Audit" ? "Sum of Total" : "Record Count",
+                    Data = _summary.ObservationsByApp.Select(x => x.Value).ToArray()
+                }
+            };
+        }
+        else
+        {
+            _barChartSeries.Clear();
+            _barChartLabels = Array.Empty<string>();
+        }
+    }
+
+    private Color GetRiskColor(string riskLevel) => riskLevel.ToUpper() switch
+    {
+        "HIGH" => Color.Error,
+        "MEDIUM" => Color.Warning,
+        "LOW" => Color.Success,
+        _ => Color.Default
+    };
+}
